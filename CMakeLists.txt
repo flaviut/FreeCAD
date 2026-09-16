@@ -44,8 +44,8 @@ if(FREECAD_USE_CCACHE)
     find_program(CCACHE_PROGRAM ccache)  #This check should occur before project()
     if(CCACHE_PROGRAM)
         message(STATUS "Using ccache found at: " ${CCACHE_PROGRAM})
-        set(CMAKE_C_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
-        set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+        set(_ccache_C_launcher "${CCACHE_PROGRAM}")
+        set(_ccache_CXX_launcher "${CCACHE_PROGRAM}")
         if(WIN32)
             set(_ccache_cli_set_sloppiness FALSE)
             set(_ccache_cli_set_depend_mode FALSE)
@@ -70,19 +70,25 @@ if(FREECAD_USE_CCACHE)
                 # MSVC/clang-cl PCH caching requires depend_mode and PCH sloppiness;
                 # query `ccache -p` so we respect settings from both ccache.conf and environment.
                 if(_ccache_config_output MATCHES "\\(default\\) sloppiness =")
-                    list(APPEND CMAKE_CXX_COMPILER_LAUNCHER
+                    list(APPEND _ccache_CXX_launcher
                         "sloppiness=pch_defines,time_macros,include_file_mtime,include_file_ctime"
                     )
                     set(_ccache_cli_set_sloppiness TRUE)
                 endif()
                 if(_ccache_config_output MATCHES "\\(default\\) depend_mode = false"
                    AND _ccache_config_output MATCHES "direct_mode = true")
-                    list(APPEND CMAKE_C_COMPILER_LAUNCHER "depend_mode=true")
-                    list(APPEND CMAKE_CXX_COMPILER_LAUNCHER "depend_mode=true")
+                    list(APPEND _ccache_C_launcher "depend_mode=true")
+                    list(APPEND _ccache_CXX_launcher "depend_mode=true")
                     set(_ccache_cli_set_depend_mode TRUE)
                 endif()
             endif()
         endif()
+        foreach(lang C CXX)
+            if(NOT DEFINED CMAKE_${lang}_COMPILER_LAUNCHER AND
+               NOT DEFINED ENV{CMAKE_${lang}_COMPILER_LAUNCHER})
+                set(CMAKE_${lang}_COMPILER_LAUNCHER "${_ccache_${lang}_launcher}")
+            endif()
+        endforeach()
     endif()
 endif()
 
