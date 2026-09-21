@@ -547,7 +547,7 @@ public:
     ParameterManager& GetSystemParameter();
 
     /// Get the the user parameter manager.
-    ParameterManager& GetUserParameter();
+    static ParameterManager& GetUserParameter();
 
     /**
      * @brief Gets a parameter group by a fully qualified path.
