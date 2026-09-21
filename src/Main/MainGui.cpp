@@ -38,6 +38,7 @@
 #include <cstdio>
 #include <format>
 #include <map>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -57,6 +58,7 @@
 #include <Base/Parameter.h>
 #include <Base/Exception.h>
 #include <Gui/Application.h>
+#include <Gui/ProgramInformation.h>
 
 
 const auto sBanner = std::format(
@@ -267,6 +269,12 @@ int main(int argc, char** argv)
         const App::StartupResult startup = App::Application::init(options, pythonArguments);
         if (startup.shouldExit()) {
             printStartupMessage(stdout, startup.message);
+            if (startup.request == App::StartupRequest::VerboseVersion) {
+                std::stringstream guiPreferences;
+                Gui::ProgramInformation::getStylePreferenceInformation(guiPreferences);
+                Gui::ProgramInformation::getNavigationStyleInformation(guiPreferences);
+                printStartupMessage(stdout, guiPreferences.str());
+            }
             exit(0);
         }
 #if defined(FC_OS_WIN32)

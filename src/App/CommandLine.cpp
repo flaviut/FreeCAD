@@ -77,7 +77,7 @@ std::string helpMessage(const std::string& executableName, const po::options_des
     std::stringstream message;
     message << executableName << '\n' << '\n';
     message << "For a detailed description see "
-               "https://wiki.freecad.org/Start_up_and_Configuration"
+               "https://www.freecad.org/wiki/Start_up_and_Configuration"
             << '\n'
             << '\n';
     message << "Usage: " << executableName << " [options] File1 File2 ..." << '\n' << '\n';
