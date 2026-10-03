@@ -51,7 +51,6 @@ struct SequencerBarPrivate
     WaitCursor* waitCursor;
     QElapsedTimer measureTime;
     QElapsedTimer progressTime;
-    QElapsedTimer checkAbortTime;
     QString text;
     bool guiThread;
     // Incremented when an operation ends
@@ -174,7 +173,6 @@ void SequencerBar::startStep()
             Q_ARG(int, (int)nTotalSteps)
         );
         d->progressTime.start();
-        d->checkAbortTime.start();
         d->measureTime.start();
         QMetaObject::invokeMethod(d->bar, "aboutToShow", Qt::QueuedConnection);
         d->bar->enterControlEvents(d->guiThread);
@@ -183,7 +181,6 @@ void SequencerBar::startStep()
         d->guiThread = true;
         d->bar->setRangeEx(0, (int)nTotalSteps);
         d->progressTime.start();
-        d->checkAbortTime.start();
         d->measureTime.start();
         d->waitCursor = new Gui::WaitCursor;
         d->bar->enterControlEvents(d->guiThread);
@@ -211,60 +208,18 @@ void SequencerBar::checkAbort()
         return;
     }
     if (!wasCanceled()) {
-        if (d->checkAbortTime.elapsed() < 500) {
-            return;
-        }
-        d->checkAbortTime.restart();
-        qApp->processEvents();
         return;
     }
-    // restore cursor
-    pause();
-    bool ok = d->bar->canAbort();
-    // continue and show up wait cursor if needed
-    resume();
-
-    // force to abort the operation
-    if (ok) {
-        abort();
-    }
-    else {
-        rejectCancel();
-    }
+    abort();
 }
 
 void SequencerBar::nextStep(bool canAbort)
 {
-    QThread* currentThread = QThread::currentThread();
-    QThread* thr = d->bar->thread();  // this is the main thread
-    if (thr != currentThread) {
-        if (wasCanceled() && canAbort) {
-            abort();
-        }
-        else {
-            setValue((int)nProgress + 1);
-        }
+    if (wasCanceled() && canAbort) {
+        abort();
     }
     else {
-        if (wasCanceled() && canAbort) {
-            // restore cursor
-            pause();
-            bool ok = d->bar->canAbort();
-            // continue and show up wait cursor if needed
-            resume();
-
-            // force to abort the operation
-            if (ok) {
-                abort();
-            }
-            else {
-                rejectCancel();
-                setValue((int)nProgress + 1);
-            }
-        }
-        else {
-            setValue((int)nProgress + 1);
-        }
+        setValue((int)nProgress + 1);
     }
 }
 
@@ -282,19 +237,6 @@ void SequencerBar::setProgress(size_t step)
     setValue((int)step);
 }
 
-void SequencerBar::refresh()
-{
-    if (d->bar->thread() != QThread::currentThread()) {
-        return;
-    }
-    // same rate as the updates of the progress bar
-    if (d->progressTime.elapsed() > 100) {
-        d->progressTime.restart();
-        d->bar->resetObserveEventFilter();
-        qApp->processEvents();
-    }
-}
-
 void SequencerBar::setValue(int step)
 {
     QThread* currentThread = QThread::currentThread();
@@ -310,7 +252,6 @@ void SequencerBar::setValue(int step)
             }
             else {
                 d->bar->setValueEx(d->bar->value() + 1);
-                qApp->processEvents();
             }
         }
     }
@@ -331,7 +272,6 @@ void SequencerBar::setValue(int step)
                     showRemainingTime();
                 }
                 d->bar->resetObserveEventFilter();
-                qApp->processEvents();
             }
         }
     }
@@ -359,10 +299,16 @@ void SequencerBar::showRemainingTime()
             QString status = QStringLiteral("%1\t[%2]").arg(txt, remain);
 
             if (thr != currentThread) {
-                d->postUpdate([status]() { getMainWindow()->showMessage(status); });
+                d->postUpdate([status]() {
+                    if (auto* window = getMainWindow()) {
+                        window->showMessage(status);
+                    }
+                });
             }
             else {
-                getMainWindow()->showMessage(status);
+                if (auto* window = getMainWindow()) {
+                    window->showMessage(status);
+                }
             }
         }
     }
@@ -401,8 +347,10 @@ void SequencerBar::resetData()
         delete d->waitCursor;
         d->waitCursor = nullptr;
         d->bar->leaveControlEvents(d->guiThread);
-        getMainWindow()->setPaneText(1, QString());
-        getMainWindow()->showMessage(QString());
+        if (auto* window = getMainWindow()) {
+            window->setPaneText(1, QString());
+            window->showMessage(QString());
+        }
     }
 
     SequencerBase::resetData();
@@ -424,10 +372,16 @@ void SequencerBar::setText(const char* pszTxt)
     // print message to the statusbar
     d->text = pszTxt ? QString::fromUtf8(pszTxt) : QLatin1String("");
     if (thr != currentThread) {
-        d->postUpdate([text = d->text]() { getMainWindow()->showMessage(text); });
+        d->postUpdate([text = d->text]() {
+            if (auto* window = getMainWindow()) {
+                window->showMessage(text);
+            }
+        });
     }
     else {
-        getMainWindow()->showMessage(d->text);
+        if (auto* window = getMainWindow()) {
+            window->showMessage(d->text);
+        }
     }
 }
 
