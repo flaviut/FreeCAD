@@ -575,7 +575,14 @@ App::DocumentObjectExecReturn* Transformed::execute()
                         return new App::DocumentObjectExecReturn("User aborted");
                     }
                     if (!shapes.empty()) {
-                        resultShape.makeElementFuse(shapes);
+                        resultShape.makeElementBoolean(
+                            Part::OpCodes::Fuse,
+                            shapes,
+                            nullptr,
+                            -1.0,
+                            Part::ElementMapPolicy::Propagate,
+                            true
+                        );
                     }
                 }
                 if (!cutShape.isNull()) {
@@ -592,7 +599,14 @@ App::DocumentObjectExecReturn* Transformed::execute()
                         return new App::DocumentObjectExecReturn("User aborted");
                     }
                     if (shapes.size() > 1) {
-                        resultShape.makeElementCut(shapes);
+                        resultShape.makeElementBoolean(
+                            Part::OpCodes::Cut,
+                            shapes,
+                            nullptr,
+                            -1.0,
+                            Part::ElementMapPolicy::Propagate,
+                            true
+                        );
                     }
                 }
             }
@@ -603,7 +617,14 @@ App::DocumentObjectExecReturn* Transformed::execute()
                 return new App::DocumentObjectExecReturn("User aborted");
             }
             if (!shapes.empty()) {
-                resultShape.makeElementFuse(shapes);
+                resultShape.makeElementBoolean(
+                    Part::OpCodes::Fuse,
+                    shapes,
+                    nullptr,
+                    -1.0,
+                    Part::ElementMapPolicy::Propagate,
+                    true
+                );
             }
             break;
         }
