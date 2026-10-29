@@ -30,7 +30,6 @@
 #include <App/DocumentObject.h>
 #include <App/Link.h>
 #include <Base/Console.h>
-#include <Base/Interpreter.h>
 
 #include "DrawViewCollection.h"
 
@@ -205,23 +204,26 @@ void DrawViewCollection::lockChildren()
     }
 }
 
-void DrawViewCollection::unsetupObject()
+void TechDraw::removeViews(App::Document& doc, App::PropertyLinkList& views)
 {
-    nowUnsetting = true;
-
-    // Remove the collection's views from document
-    std::string docName = getDocument()->getName();
-
-    for (auto* view : Views.getValues()) {
-        if (view->isAttachedToDocument()) {
-            std::string viewName = view->getNameInDocument();
-            Base::Interpreter().runStringArg("App.getDocument(\"%s\").removeObject(\"%s\")",
-                                              docName.c_str(), viewName.c_str());
+    // Deleting a view mutates the list and can delete other views in it.
+    std::vector<std::string> names;
+    for (auto* view : views.getValues()) {
+        if (view && view->isAttachedToDocument()) {
+            names.emplace_back(view->getNameInDocument());
         }
     }
 
-    std::vector<App::DocumentObject*> emptyViews;
-    Views.setValues(emptyViews);
+    for (const auto& name : names) {
+        doc.removeObject(name.c_str());
+    }
+    views.setValues({});
+}
+
+void DrawViewCollection::unsetupObject()
+{
+    nowUnsetting = true;
+    removeViews(*getDocument(), Views);
 }
 
 QRectF DrawViewCollection::getRect() const

@@ -35,6 +35,8 @@
 namespace TechDraw
 {
 
+void removeViews(App::Document& doc, App::PropertyLinkList& views);
+
 /** Base class for collection of view objects
  */
 class TechDrawExport DrawViewCollection : public DrawView
