@@ -5,6 +5,7 @@
 #include <QTranslator>
 
 #include <Base/ServiceProvider.h>
+#include <Gui/Language/Translator.h>
 #include <Mod/TechDraw/App/TemplateTranslator.h>
 
 namespace
@@ -14,6 +15,11 @@ class TemplateTranslationService final: public TechDraw::TemplateTranslationServ
 public:
     QString translate(const QString& key, std::string_view localeId) const override
     {
+        if (localeId == TechDraw::PseudoTemplateLocale) {
+            static const auto translator = Gui::Translator::createPseudoTranslator();
+            return translator->translate("TechDraw::TemplateTranslator", key.toUtf8().constData());
+        }
+
         const auto* locale = TechDraw::findTemplateLocale(localeId);
         if (!locale || !locale->catalogSuffix) {
             return key;

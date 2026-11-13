@@ -33,6 +33,7 @@
 
 
 class QDir;
+class QTranslator;
 
 namespace Gui
 {
@@ -74,6 +75,8 @@ public:
     /// Destroys the instance
     static void destruct();
     //@}
+
+    static std::unique_ptr<QTranslator> createPseudoTranslator();
 
     void activateLocale(const std::string& code);
     void loadLanguage();
