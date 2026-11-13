@@ -76,6 +76,7 @@ constexpr TemplateLocale locales[] = {
     {"zh-CN", "简体中文"},
     {"zh-TW", "繁體中文"},
     {"ko", "한국어"},
+    {PseudoTemplateLocale, "English (Pseudo A)", nullptr},
 };
 
 // Frozen indices from the old property and preference, independent of dropdown order.
@@ -83,7 +84,7 @@ constexpr const char* legacyLocaleIds[] = {
     "en", "af", "ca", "da", "de", "es-ES", "eu", "fil", "fr", "gl", "hr", "id", "it",
     "lt", "hu", "nl", "no", "pl", "pt-PT", "ro", "sk", "sl", "sr-CS", "fi", "sv", "kab",
     "vi", "tr", "val-ES", "cs", "el", "be", "bg", "ru", "sr", "uk", "ar", "ka", "ja",
-    "zh-CN", "zh-TW", "ko",
+    "zh-CN", "zh-TW", "ko", "en-XA",
 };
 }  // namespace
 

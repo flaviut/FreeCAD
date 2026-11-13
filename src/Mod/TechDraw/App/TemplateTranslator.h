@@ -34,6 +34,7 @@ namespace TechDraw
 {
 
 inline constexpr auto DefaultTemplateLocale = "en";
+inline constexpr auto PseudoTemplateLocale = "en-XA";
 
 struct TemplateLocale
 {
