@@ -1087,7 +1087,7 @@ std::string InterpreterSingleton::getPythonPath()
 
 namespace
 {
-void initInterpreter(int argc, char* argv[])
+void initInterpreter(int argc, char* argv[], const std::string& home)
 {
     PyConfig config;
     PyConfig_InitIsolatedConfig(&config);
@@ -1103,6 +1103,13 @@ void initInterpreter(int argc, char* argv[])
     const auto sysExecutableFound = configSetSysExecutable(config);
     configSetPyCachePrefix(config);
 
+    if (!home.empty()) {
+        status = PyConfig_SetBytesString(&config, &config.home, home.c_str());
+        if (PyStatus_Exception(status)) {
+            throw Base::RuntimeError("Failed to set Python home");
+        }
+    }
+
     status = Py_InitializeFromConfig(&config);
     if (PyStatus_Exception(status)) {
         throw Base::RuntimeError("Failed to init from config");
@@ -1115,11 +1122,11 @@ void initInterpreter(int argc, char* argv[])
 }
 }  // namespace
 
-std::string InterpreterSingleton::init(int argc, char* argv[])
+std::string InterpreterSingleton::init(int argc, char* argv[], const std::string& home)
 {
     try {
         if (!Py_IsInitialized()) {
-            initInterpreter(argc, argv);
+            initInterpreter(argc, argv, home);
             PythonStdOutput::init_type();
             this->_global = PyEval_SaveThread();
         }

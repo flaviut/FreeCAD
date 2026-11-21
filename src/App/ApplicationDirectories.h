@@ -61,6 +61,10 @@ namespace App {
         /// including on platforms where it is not implemented.
         static std::filesystem::path findExecutablePath();
 
+        /// The installation prefix (Contents/Resources) of a Conda macOS bundle, or an empty path
+        /// for native bundles and executables outside a bundle.
+        static std::filesystem::path findBundleResources();
+
         /// "Home" here is the parent directory of the actual executable file being run. It is
         /// exposed here primarily for historical compatibility reasons, and new code should almost
         /// certainly NOT use this path for anything. See alternatives in the
