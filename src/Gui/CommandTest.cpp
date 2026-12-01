@@ -73,7 +73,7 @@ void Std_TestQM::activated(int iMsg)
         QStringLiteral("Translation (*.qm)")
     );
     if (!files.empty()) {
-        Translator::instance()->activateLanguage("English");
+        Translator::instance()->activateLocale("en");
         QList<QTranslator*> i18n = qApp->findChildren<QTranslator*>();
         for (QTranslator* it : i18n) {
             qApp->removeTranslator(it);
@@ -108,7 +108,8 @@ Std_TestReloadQM::Std_TestReloadQM()
 void Std_TestReloadQM::activated(int iMsg)
 {
     Q_UNUSED(iMsg);
-    Translator::instance()->activateLanguage(Translator::instance()->activeLanguage().c_str());
+    auto* translator = Translator::instance();
+    translator->activateLocale(translator->activeLocale());
 }
 
 //===========================================================================
