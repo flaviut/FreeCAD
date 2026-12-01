@@ -47,6 +47,11 @@ namespace
 constexpr auto pseudoLanguage = "English (Pseudo A)";
 constexpr auto pseudoLocale = "en-XA";
 
+ParameterGrp::handle languagePrefs()
+{
+    return App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/General");
+}
+
 Translator::LocaleFormattingPreference toLocaleFormattingPreference(const int format)
 {
     switch (format) {
@@ -70,33 +75,20 @@ struct ResolvedNumericLocale
     Base::NumericLocaleContext numericContext;
 };
 
-ResolvedNumericLocale resolveNumericLocale(const Translator& translator, const std::string& language)
+ResolvedNumericLocale resolveNumericLocale(const std::string& code)
 {
-    QLocale qtLocale;
-    if (Base::isCLocaleName(language)) {
-        qtLocale = QLocale::c();
+    QLocale locale = QLocale::system();
+    if (Base::isCLocaleName(code)) {
+        locale = QLocale::c();
     }
-    else {
-        qtLocale = QLocale::system();
-
-        if (!language.empty()) {
-            const std::string localeName = translator.locale(language);
-
-            if (Base::isCLocaleName(localeName)) {
-                qtLocale = QLocale::c();
-            }
-            else if (!localeName.empty()) {
-                const QLocale candidate(
-                    QString::fromStdString(localeName == pseudoLocale ? "en_US" : localeName)
-                );
-                if (candidate.language() != QLocale::C) {
-                    qtLocale = candidate;
-                }
-            }
+    else if (!code.empty()) {
+        const QLocale candidate(QString::fromStdString(code == pseudoLocale ? "en_US" : code));
+        if (candidate.language() != QLocale::C) {
+            locale = candidate;
         }
     }
 
-    return {qtLocale, Gui::numericLocaleContextFor(qtLocale)};
+    return {locale, Gui::numericLocaleContextFor(locale)};
 }
 }  // namespace
 
@@ -169,7 +161,7 @@ namespace Gui
 class TranslatorP
 {
 public:
-    std::string activatedLanguage; /**< Active language */
+    std::string activeLocale = "en";
     std::map<std::string, std::string> mapLanguageTopLevelDomain;
     TStringMap mapSupportedLocales;
     std::vector<QTranslator*> translators; /**< A list of all created translators */
@@ -296,8 +288,6 @@ Translator::Translator()
     }
     // clang-format on
 
-    d->activatedLanguage = "English";
-
     d->paths = directories();
 
     enableDecimalPointConversion(hGrp->GetBool("SubstituteDecimalSeparator", false));
@@ -350,45 +340,135 @@ TStringMap Translator::supportedLocales() const
     return d->mapSupportedLocales;
 }
 
-void Translator::activateLanguage(const char* lang)
+void Translator::activateLocale(const std::string& code)
 {
-    removeTranslators();  // remove the currently installed translators
-    d->activatedLanguage = lang;
-    const TLanguageList languages = supportedLanguages();
-    if (std::ranges::find(languages, lang) != languages.end()) {
-        refresh();
+    if (!hasLocale(code)) {
+        return;
     }
+
+    removeTranslators();
+    d->activeLocale = code;
+    refresh();
+}
+
+void Translator::loadLanguage()
+{
+    auto prefs = languagePrefs();
+    const auto saved = prefs->GetASCII("LanguageCode");
+    if (hasLocale(saved)) {
+        activateLocale(saved);
+        return;
+    }
+
+#ifdef FC_MIGRATE_LANGUAGE_NAME
+    if (saved.empty()) {
+        const auto legacy = prefs->GetASCII("Language");
+        std::string code;
+        // Bare legacy names cannot identify a regional variant.
+        if (legacy == "English") {
+            code = "en";
+        }
+        else if (legacy == "Spanish") {
+            code = "es-ES";
+        }
+        else if (const auto entry = d->mapLanguageTopLevelDomain.find(legacy);
+                 entry != d->mapLanguageTopLevelDomain.end()) {
+            code = entry->second;
+        }
+        if (hasLocale(code)) {
+            prefs->SetASCII("LanguageCode", code.c_str());
+            prefs->RemoveASCII("Language");
+            activateLocale(code);
+            return;
+        }
+    }
+#endif
+
+    activateLocale(systemLocale());
+}
+
+void Translator::setLanguage(const std::string& code)
+{
+    if (!hasLocale(code)) {
+        return;
+    }
+
+    auto prefs = languagePrefs();
+    prefs->SetASCII("LanguageCode", code.c_str());
+    activateLocale(code);
+    if (toLocaleFormattingPreference(prefs->GetInt("UseLocaleFormatting", 0))
+        == LocaleFormattingPreference::SelectedLanguage) {
+        setLocale(code);
+    }
+}
+
+std::string Translator::activeLocale() const
+{
+    return d->activeLocale;
+}
+
+bool Translator::hasLocale(const std::string& code) const
+{
+    return code == "en"
+        || std::ranges::any_of(d->mapLanguageTopLevelDomain, [&code](const auto& entry) {
+               return entry.second == code;
+           });
+}
+
+std::string Translator::systemLocale() const
+{
+    const auto system = QLocale::system();
+    auto candidates = system.uiLanguages();
+    candidates.append(QLocale(system.language()).name().replace(u'_', u'-'));
+    for (const auto& candidate : candidates) {
+        auto code = candidate.toStdString();
+        if (hasLocale(code)) {
+            return code;
+        }
+    }
+    return "en";
 }
 
 std::string Translator::activeLanguage() const
 {
-    return d->activatedLanguage;
+    return languageName(d->activeLocale);
 }
 
-std::string Translator::locale(const std::string& lang) const
+std::string Translator::languageName(const std::string& code) const
 {
-    std::string loc;
-    std::map<std::string, std::string>::const_iterator tld = d->mapLanguageTopLevelDomain.find(lang);
-    if (tld != d->mapLanguageTopLevelDomain.end()) {
-        loc = tld->second;
+    if (code == "en") {
+        return "English";
+    }
+    const auto entry = std::ranges::find_if(d->mapLanguageTopLevelDomain, [&code](const auto& mapping) {
+        return mapping.second == code;
+    });
+    return entry == d->mapLanguageTopLevelDomain.end() ? std::string {} : entry->first;
+}
+
+QString Translator::languageLabel(const std::string& code) const
+{
+    const auto name = QString::fromStdString(languageName(code));
+    if (code == "en" || name.contains(u'(')) {
+        return name;
     }
 
-    return loc;
+    auto native = QLocale(QString::fromStdString(code)).nativeLanguageName();
+    if (native.isEmpty()) {
+        return name;
+    }
+    native[0] = native[0].toUpper();
+    return native;
 }
 
 void Translator::applyLocaleFormattingPreference() const
 {
-    auto hGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/General"
-    );
-    const auto format = toLocaleFormattingPreference(hGrp->GetInt("UseLocaleFormatting", 0));
+    const auto format = toLocaleFormattingPreference(languagePrefs()->GetInt("UseLocaleFormatting", 0));
     switch (format) {
         case LocaleFormattingPreference::OperatingSystem:
             setLocale();  // Defaults to system locale.
             break;
         case LocaleFormattingPreference::SelectedLanguage:
-            // Language must be activated before locale changes can follow it.
-            setLocale(hGrp->GetASCII("Language", activeLanguage().c_str()));
+            setLocale(activeLocale());
             break;
         case LocaleFormattingPreference::CLocale:
             setLocale("C");
@@ -396,11 +476,11 @@ void Translator::applyLocaleFormattingPreference() const
     }
 }
 
-void Translator::setLocale(const std::string& language) const
+void Translator::setLocale(const std::string& code) const
 {
     // Resolve Qt and the complete numeric-locale context from the same source
     // so quantity formatting can match what Qt widgets display.
-    const auto resolved = resolveNumericLocale(*this, language);
+    const auto resolved = resolveNumericLocale(code);
     auto nextContext = resolved.numericContext;
 #ifdef FC_DEBUG
     const auto previousState = Base::currentNumericLocaleContext();
@@ -488,7 +568,7 @@ void Translator::installQMFiles(const QDir& dir, const char* locale)
  */
 void Translator::refresh()
 {
-    if (d->activatedLanguage == pseudoLanguage) {
+    if (d->activeLocale == pseudoLocale) {
         if (d->translators.empty()) {
             auto translator = createPseudoTranslator().release();
             d->translators.push_back(translator);
@@ -497,15 +577,9 @@ void Translator::refresh()
         return;
     }
 
-    std::map<std::string, std::string>::iterator tld = d->mapLanguageTopLevelDomain.find(
-        d->activatedLanguage
-    );
-    if (tld == d->mapLanguageTopLevelDomain.end()) {
-        return;  // no language activated
-    }
     for (const QString& it : d->paths) {
         QDir dir(it);
-        installQMFiles(dir, tld->second.c_str());
+        installQMFiles(dir, d->activeLocale.c_str());
     }
 }
 
