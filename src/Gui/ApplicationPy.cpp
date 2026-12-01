@@ -1034,7 +1034,7 @@ PyObject* ApplicationPy::sSetLocale(PyObject* /*self*/, PyObject* args)
     map["English"] = "en";
     for (const auto& it : map) {
         if (it.first == cname || it.second == cname) {
-            Translator::instance()->activateLanguage(it.first.c_str());
+            Translator::instance()->activateLocale(it.second);
             break;
         }
     }
