@@ -63,23 +63,23 @@ public:
 private Q_SLOTS:
     void init()
     {
-        previousLanguage = Gui::Translator::instance()->activeLanguage();
+        previousLocale = Gui::Translator::instance()->activeLocale();
     }
 
     void cleanup()
     {
-        Gui::Translator::instance()->activateLanguage(previousLanguage.c_str());
+        Gui::Translator::instance()->activateLocale(previousLocale);
     }
 
     void pseudoLifecycle()
     {
         auto* translator = Gui::Translator::instance();
-        translator->activateLanguage("English");
+        translator->activateLocale("en");
         QCOMPARE(translated("Hello"), QStringLiteral("Hello"));
 
         LanguageEvents events;
         qApp->installEventFilter(&events);
-        translator->activateLanguage("English (Pseudo A)");
+        translator->activateLocale("en-XA");
         QVERIFY(events.count() > 0);
         const auto pseudo = translated("Hello");
         QVERIFY(pseudo != QStringLiteral("Hello"));
@@ -92,10 +92,10 @@ private Q_SLOTS:
         QCOMPARE(translated("Hello"), pseudo);
         QCOMPARE(QCoreApplication::translate("UncataloguedWorkbench", "Hello"), pseudo);
 
-        translator->activateLanguage("English");
+        translator->activateLocale("en");
         QVERIFY(events.count() > changes);
         QCOMPARE(translated("Hello"), QStringLiteral("Hello"));
-        translator->activateLanguage("English (Pseudo A)");
+        translator->activateLocale("en-XA");
         QCOMPARE(translated("Hello"), pseudo);
 
         QCOMPARE(QCoreApplication::translate("QShortcut", "Ctrl"), QStringLiteral("Ctrl"));
@@ -176,7 +176,7 @@ private Q_SLOTS:
         QFETCH(QString, source);
         QFETCH(QStringList, preserved);
         QFETCH(bool, expanded);
-        Gui::Translator::instance()->activateLanguage("English (Pseudo A)");
+        Gui::Translator::instance()->activateLocale("en-XA");
         const auto result = translated(source);
 
         for (const auto& token : preserved) {
@@ -224,7 +224,7 @@ private Q_SLOTS:
     {
         QFETCH(QString, source);
         QFETCH(QString, expected);
-        Gui::Translator::instance()->activateLanguage("English (Pseudo A)");
+        Gui::Translator::instance()->activateLocale("en-XA");
         QCOMPARE(translated(source), expected);
     }
 
@@ -245,7 +245,7 @@ private Q_SLOTS:
         QFETCH(QString, placeholder);
         QFETCH(int, number);
         tests::ScopedLocaleEnvironment localeEnvironment {{.qtLocale = "en_US"}};
-        Gui::Translator::instance()->activateLanguage("English (Pseudo A)");
+        Gui::Translator::instance()->activateLocale("en-XA");
         const auto source = QStringLiteral("Hello %1 world").arg(placeholder).toUtf8();
         const auto result
             = QCoreApplication::translate("PseudoTest", source.constData(), nullptr, number);
@@ -288,7 +288,7 @@ private Q_SLOTS:
         QFETCH(QString, source);
         QFETCH(QStringList, preserved);
         QFETCH(QString, tail);
-        Gui::Translator::instance()->activateLanguage("English (Pseudo A)");
+        Gui::Translator::instance()->activateLocale("en-XA");
         const auto result = translated(source);
         for (const auto& part : preserved) {
             QCOMPARE(result.count(part), source.count(part));
@@ -318,7 +318,7 @@ private Q_SLOTS:
     {
         QFETCH(QString, source);
         QFETCH(QStringList, patterns);
-        Gui::Translator::instance()->activateLanguage("English (Pseudo A)");
+        Gui::Translator::instance()->activateLocale("en-XA");
         QFileDialog dialog;
         dialog.setOption(QFileDialog::DontUseNativeDialog);
         dialog.setNameFilter(translated(source));
@@ -340,12 +340,11 @@ private Q_SLOTS:
         const auto entry = locales.find("English (Pseudo A)");
         QVERIFY(entry != locales.end());
         QCOMPARE(entry->second, std::string("en-XA"));
-        QCOMPARE(translator->locale("English (Pseudo A)"), std::string("en-XA"));
 
         tests::ScopedLocaleEnvironment localeEnvironment {
             {.qtLocale = "de_DE", .formattingLocale = "de_DE", .icuLocale = "de_DE"}
         };
-        translator->setLocale("English (Pseudo A)");
+        translator->setLocale("en-XA");
         const auto context = Base::currentNumericLocaleContext();
         QCOMPARE(QLocale().name(), QStringLiteral("en_US"));
         QCOMPARE(context.localeId, std::string("en_US"));
@@ -367,7 +366,7 @@ private Q_SLOTS:
             QStringLiteral("en_US")
         );
 
-        Gui::Translator::instance()->setLocale("German");
+        Gui::Translator::instance()->setLocale("de");
         const auto formattingState = Base::currentNumericLocaleContext();
 
         QCOMPARE(QLocale().name(), QStringLiteral("de_DE"));
@@ -433,7 +432,7 @@ private Q_SLOTS:
     }
 
 private:
-    std::string previousLanguage;
+    std::string previousLocale;
 };
 
 // NOLINTEND(readability-magic-numbers)

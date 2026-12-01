@@ -99,39 +99,22 @@ gsl::owner<QComboBox*> GeneralSettingsWidget::createLanguageComboBox()
     ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/General"
     );
-    auto langToStr = Gui::Translator::instance()->activeLanguage();
-    QByteArray language = hGrp->GetASCII("Language", langToStr.c_str()).c_str();
+    auto* translator = Gui::Translator::instance();
+    const QByteArray language
+        = hGrp->GetASCII("LanguageCode", translator->activeLocale().c_str()).c_str();
     auto comboBox = gsl::owner<QComboBox*>(new QComboBox);
-    comboBox->addItem(QStringLiteral("English"), QByteArray("English"));
-    Gui::TStringMap list = Gui::Translator::instance()->supportedLocales();
-    int index {1};
-    for (auto it = list.begin(); it != list.end(); ++it, ++index) {
-        QByteArray lang = it->first.c_str();
-        QString langname = QString::fromLatin1(lang.constData());
-
-        if (it->second == "sr-CS") {
-            // Qt does not treat sr-CS (Serbian, Latin) as a Latin-script variant by default: this
-            // forces it to do so.
-            it->second = "sr_Latn";
-        }
-
-        QLocale locale(QString::fromLatin1(it->second.c_str()));
-        QString native = locale.nativeLanguageName();
-        if (!native.isEmpty()) {
-            if (native[0].isLetter()) {
-                native[0] = native[0].toUpper();
-            }
-            langname = native;
-        }
-
-        comboBox->addItem(langname, lang);
-        if (language == lang) {
-            comboBox->setCurrentIndex(index);
+    comboBox->addItem(QStringLiteral("English"), QByteArray("en"));
+    for (const auto& [name, code] : translator->supportedLocales()) {
+        if (code != "en") {
+            comboBox->addItem(translator->languageLabel(code), QByteArray::fromStdString(code));
         }
     }
-    if (QAbstractItemModel* model = comboBox->model()) {
+
+    if (auto* model = comboBox->model()) {
         model->sort(0);
     }
+    const int index = comboBox->findData(language);
+    comboBox->setCurrentIndex(index >= 0 ? index : comboBox->findData(QByteArray("en")));
     _languageComboBox = comboBox;
     connect(
         _languageComboBox,
@@ -175,14 +158,9 @@ void GeneralSettingsWidget::onLanguageChanged(int index)
     if (index < 0) {
         return;  // happens when clearing the combo box in retranslateUi()
     }
-    Gui::Translator::instance()->activateLanguage(
-        _languageComboBox->itemData(index).toByteArray().data()
+    Gui::Translator::instance()->setLanguage(
+        _languageComboBox->itemData(index).toByteArray().toStdString()
     );
-    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/General"
-    );
-    auto langToStr = Gui::Translator::instance()->activeLanguage();
-    hGrp->SetASCII("Language", langToStr.c_str());
 }
 
 void GeneralSettingsWidget::onUnitSystemChanged(int index)
