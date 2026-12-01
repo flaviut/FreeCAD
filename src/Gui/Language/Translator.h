@@ -78,17 +78,17 @@ public:
 
     static std::unique_ptr<QTranslator> createPseudoTranslator();
 
-    /** Activates the specified language \a lang if available. */
-    void activateLanguage(const char* lang);
+    void activateLocale(const std::string& code);
+    void loadLanguage();
+    void setLanguage(const std::string& code);
+    std::string activeLocale() const;
+    QString languageLabel(const std::string& code) const;
     /* Reloads the translators */
     void refresh();
-    /** Returns the currently installed language. If no language is installed an empty string is
-     * returned. */
+    /** Returns the name of the active locale for display and scripting. */
     std::string activeLanguage() const;
-    /** Returns the locale (e.g. "de") to the given language name. */
-    std::string locale(const std::string&) const;
-    /** Sets default Qt locale based on given language name **/
-    void setLocale(const std::string& = "") const;
+    /** Sets the default Qt and ICU locales by locale ID. */
+    void setLocale(const std::string& code = "") const;
     /** Applies the current locale formatting preference to Qt and ICU. **/
     void applyLocaleFormattingPreference() const;
     /** Returns a list of supported languages. */
@@ -107,6 +107,9 @@ public:
 private:
     Translator();
     ~Translator() override;
+    bool hasLocale(const std::string& code) const;
+    std::string languageName(const std::string& code) const;
+    std::string systemLocale() const;
     void removeTranslators();
     QStringList directories() const;
     void installQMFiles(const QDir& dir, const char* locale);

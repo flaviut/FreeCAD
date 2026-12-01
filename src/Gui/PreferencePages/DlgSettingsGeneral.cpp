@@ -25,7 +25,6 @@
 #include <limits>
 #include <QApplication>
 #include <QFileDialog>
-#include <QLocale>
 #include <QMessageBox>
 #include <QString>
 #include <algorithm>
@@ -171,16 +170,16 @@ void DlgSettingsGeneral::setRecentFileSize()
 
 bool DlgSettingsGeneral::setLanguage()
 {
-    ParameterGrp::handle hGrp = WindowParameter::getDefaultParameter()->GetGroup("General");
-    QString lang = QLocale::languageToString(QLocale().language());
-    QByteArray language = hGrp->GetASCII("Language", (const char*)lang.toLatin1()).c_str();
-    QByteArray current = ui->Languages->itemData(ui->Languages->currentIndex()).toByteArray();
-    if (current != language) {
-        hGrp->SetASCII("Language", current.constData());
-        Translator::instance()->activateLanguage(current.constData());
-        return true;
+    auto prefs = WindowParameter::getDefaultParameter()->GetGroup("General");
+    auto* translator = Translator::instance();
+    const auto current = ui->Languages->currentData().toByteArray().toStdString();
+    const auto saved = prefs->GetASCII("LanguageCode", translator->activeLocale().c_str());
+    if (current.empty() || current == saved) {
+        return false;
     }
-    return false;
+
+    translator->setLanguage(current);
+    return true;
 }
 
 void DlgSettingsGeneral::setNumberLocale(bool force /* = false*/)
@@ -311,49 +310,31 @@ void DlgSettingsGeneral::loadSettings()
 
     // search for the language files
     ParameterGrp::handle hGrp = WindowParameter::getDefaultParameter()->GetGroup("General");
-    auto langToStr = Translator::instance()->activeLanguage();
-    QByteArray language = hGrp->GetASCII("Language", langToStr.c_str()).c_str();
+    auto* translator = Translator::instance();
+    const QByteArray language
+        = hGrp->GetASCII("LanguageCode", translator->activeLocale().c_str()).c_str();
 
     localeIndex = ui->UseLocaleFormatting->currentIndex();
 
-    int index = 1;
-    TStringMap list = Translator::instance()->supportedLocales();
+    TStringMap list = translator->supportedLocales();
     if (!Base::FCVersionInfo::IsDevelopmentVersion()) {
         // hides it from the setting combobox but allows the user to activate
         // this even in release builds via python
         std::erase_if(list, [](const auto& entry) { return entry.second == "en-XA"; });
     }
     ui->Languages->clear();
-    ui->Languages->addItem(QStringLiteral("English"), QByteArray("English"));
-    for (auto it = list.begin(); it != list.end(); ++it, index++) {
-        QByteArray lang = it->first.c_str();
-        QString langname = QString::fromLatin1(lang.constData());
-
-        if (it->second == "sr-CS") {
-            // Qt does not treat sr-CS (Serbian, Latin) as a Latin-script variant by default: this
-            // forces it to do so.
-            it->second = "sr_Latn";
-        }
-
-        QLocale locale(QString::fromLatin1(it->second.c_str()));
-        QString native = locale.nativeLanguageName();
-        if (!native.isEmpty() && it->second != "en-XA") {
-            if (native[0].isLetter()) {
-                native[0] = native[0].toUpper();
-            }
-            langname = native;
-        }
-
-        ui->Languages->addItem(langname, lang);
-        if (language == lang) {
-            ui->Languages->setCurrentIndex(index);
+    ui->Languages->addItem(QStringLiteral("English"), QByteArray("en"));
+    for (const auto& [name, code] : list) {
+        if (code != "en") {
+            ui->Languages->addItem(translator->languageLabel(code), QByteArray::fromStdString(code));
         }
     }
 
-    QAbstractItemModel* model = ui->Languages->model();
-    if (model) {
+    if (auto* model = ui->Languages->model()) {
         model->sort(0);
     }
+    const int index = ui->Languages->findData(language);
+    ui->Languages->setCurrentIndex(index >= 0 ? index : ui->Languages->findData(QByteArray("en")));
 
     addIconSizes(getCurrentIconSize());
 
@@ -401,8 +382,10 @@ void DlgSettingsGeneral::resetSettingsToDefaults()
     hGrp->GetGroup("PropertyView")->RemoveBool("Enabled");
 
     hGrp = WindowParameter::getDefaultParameter()->GetGroup("General");
-    // reset "Language" parameter
+    hGrp->RemoveASCII("LanguageCode");
+#ifdef FC_MIGRATE_LANGUAGE_NAME
     hGrp->RemoveASCII("Language");
+#endif
     // reset "ToolbarIconSize" parameter
     hGrp->RemoveInt("ToolbarIconSize");
 

@@ -773,6 +773,11 @@ SET(Language_SRCS
 )
 SOURCE_GROUP("Language" FILES ${Language_SRCS})
 
+if(PACKAGE_VERSION VERSION_LESS "27.2")
+    set_property(SOURCE Language/Translator.cpp PreferencePages/DlgSettingsGeneral.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS FC_MIGRATE_LANGUAGE_NAME)
+endif()
+
 # The property editor
 SET(Propertyeditor_SRCS
     propertyeditor/PropertyEditor.cpp
