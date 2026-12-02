@@ -56,6 +56,7 @@
 #include <Gui/TaskView/TaskDialog.h>
 #include <Gui/TaskView/TaskView.h>
 #include <Gui/BitmapFactory.h>
+#include <Gui/propertyeditor/PropertyItem.h>
 #include <Mod/TechDraw/App/DrawPage.h>
 #include <Mod/TechDraw/App/DrawSVGTemplate.h>
 #include <Mod/TechDraw/App/TemplateTranslator.h>
@@ -66,6 +67,61 @@
 
 namespace TechDrawGui
 {
+namespace
+{
+void fillLocaleCombo(QComboBox& combo)
+{
+    for (const auto& locale : TechDraw::templateLocales()) {
+        combo.addItem(QString::fromUtf8(locale.label), QString::fromLatin1(locale.id));
+    }
+}
+}  // namespace
+
+class TemplateLocaleItem final : public Gui::PropertyEditor::PropertyStringItem
+{
+    PROPERTYITEM_HEADER
+
+private:
+    QWidget* createEditor(
+        QWidget* parent, const std::function<void()>& method,
+        Gui::PropertyEditor::FrameOption frameOption) const override
+    {
+        auto* combo = new QComboBox(parent);
+        combo->setFrame(static_cast<bool>(frameOption));
+        fillLocaleCombo(*combo);
+        QObject::connect(combo, &QComboBox::activated, method);
+        return combo;
+    }
+
+    void setEditorData(QWidget* editor, const QVariant& data) const override
+    {
+        auto* combo = static_cast<QComboBox*>(editor);
+        combo->setCurrentIndex(combo->findData(data));
+    }
+
+    QVariant editorData(QWidget* editor) const override
+    {
+        return static_cast<QComboBox*>(editor)->currentData();
+    }
+
+    QString toString(const QVariant& data) const override
+    {
+        const auto* locale = TechDraw::findTemplateLocale(data.toString().toStdString());
+        return locale ? QString::fromUtf8(locale->label) : data.toString();
+    }
+
+    bool commitOnEditorClose() const override
+    {
+        return false;
+    }
+};
+
+PROPERTYITEM_SOURCE(TechDrawGui::TemplateLocaleItem)
+
+void registerTemplateLocaleItem()
+{
+    TemplateLocaleItem::init();
+}
 
 TaskNewPage::TaskNewPage(QWidget* parent)
     : QWidget(parent)
@@ -103,11 +159,15 @@ TaskNewPage::TaskNewPage(QWidget* parent)
     connect(ui->sizeComboBox, SIGNAL(currentIndexChanged(int)), this, SLOT(onSizeChanged(int)));
     connect(ui->landscapeRadioButton, SIGNAL(toggled(bool)), this, SLOT(onOrientationChanged()));
 
-    for (int i = 0; TechDraw::LanguageEnums[i] != nullptr; ++i) {
-        const char* langName = TechDraw::LanguageEnums[i];
-        ui->languageComboBox->addItem(QString::fromUtf8(langName));
+    auto& languages = *ui->languageComboBox;
+    fillLocaleCombo(languages);
+    auto localeId = hGrp->GetASCII("TemplateLastUsedLocale");
+    if (localeId.empty()) {
+        localeId = TechDraw::legacyTemplateLocale(hGrp->GetInt("TemplateLastUsedLanguage", 0));
     }
-    ui->languageComboBox->setCurrentIndex(hGrp->GetInt("TemplateLastUsedLanguage", 0));
+    int index = languages.findData(QString::fromStdString(localeId));
+    languages.setCurrentIndex(index >= 0 ? index : languages.findData(
+        QString::fromLatin1(TechDraw::DefaultTemplateLocale)));
 
     ui->svgPreviewWidget->show();
     populateStandards();
@@ -462,7 +522,10 @@ bool TaskNewPage::acceptPageCreation()
                                 svgTemplate->getNameInDocument());
 
     page->Template.setValue(svgTemplate);
-    svgTemplate->Language.setValue(isManualSelection() ? 0 : ui->languageComboBox->currentIndex());
+    const auto localeId = isManualSelection()
+        ? std::string(TechDraw::DefaultTemplateLocale)
+        : ui->languageComboBox->currentData().toString().toStdString();
+    svgTemplate->Language.setValue(localeId);
 
     const std::string filespecStd =
         TechDraw::DrawUtil::cleanFilespecBackslash(templateFileName.toStdString());
@@ -482,7 +545,7 @@ bool TaskNewPage::acceptPageCreation()
         hGrp->SetBool("TemplateLastUsedLandscape", ui->landscapeRadioButton->isChecked());
         hGrp->SetASCII("TemplateLastUsedStandardName", ui->standardComboBox->currentText().toUtf8().constData());
         hGrp->SetASCII("TemplateLastUsedSizeName", ui->sizeComboBox->currentText().toUtf8().constData());
-        hGrp->SetInt("TemplateLastUsedLanguage", ui->languageComboBox->currentIndex());
+        hGrp->SetASCII("TemplateLastUsedLocale", localeId.c_str());
     }
 
     return true;

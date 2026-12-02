@@ -29,6 +29,7 @@
 
 
 #include <Base/Console.h>
+#include <Base/Reader.h>
 
 #include <App/Application.h>
 #include <App/Document.h>
@@ -58,8 +59,7 @@ DrawTemplate::DrawTemplate()
     Orientation.setEnums(OrientationEnums);
     ADD_PROPERTY(Orientation, (0l));
 
-    Language.setEnums(LanguageEnums);
-    ADD_PROPERTY(Language, (0l));
+    ADD_PROPERTY(Language, (DefaultTemplateLocale));
 
     // Physical Properties inherent to every template class
     ADD_PROPERTY_TYPE(Width,     (0),  group, App::PropertyType::Prop_None, "Width of page");
@@ -71,6 +71,48 @@ DrawTemplate::DrawTemplate()
 
 DrawTemplate::~DrawTemplate()
 {
+}
+
+void DrawTemplate::handleChangedPropertyType(
+    Base::XMLReader& reader, const char* typeName, App::Property* prop)
+{
+    if (prop != &Language || std::string_view(typeName) != "App::PropertyEnumeration") {
+        App::DocumentObject::handleChangedPropertyType(reader, typeName, prop);
+        return;
+    }
+
+    reader.readElement("Integer");
+    if (reader.isEndOfElement()) {
+        Language.setValue(DefaultTemplateLocale);
+        return;
+    }
+
+    bool valid;
+    long index = QString::fromLatin1(reader.getAttribute<const char*>("value", "")).toLong(&valid);
+    if (!valid) {
+        index = -1;
+    }
+
+    if (!reader.hasAttribute("CustomEnum")) {
+        Language.setValue(legacyTemplateLocale(index));
+        return;
+    }
+
+    // Custom lists saved their own order; only the selected label identifies the locale.
+    const char* locale = DefaultTemplateLocale;
+    if (reader.readNextElement() && std::string_view(reader.localName()) == "CustomEnumList") {
+        const auto count = QString::fromLatin1(
+            reader.getAttribute<const char*>("count", "")).toLong();
+        while (index >= 0 && index < count && reader.readNextElement()
+               && std::string_view(reader.localName()) == "Enum") {
+            if (index-- == 0) {
+                locale = legacyTemplateLocale(reader.getAttribute<const char*>("value", ""));
+                break;
+            }
+        }
+        reader.readEndElement("CustomEnumList");
+    }
+    Language.setValue(locale);
 }
 
 PyObject *DrawTemplate::getPyObject()

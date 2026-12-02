@@ -34,6 +34,8 @@ class QButtonGroup;
 namespace TechDrawGui
 {
 
+void registerTemplateLocaleItem();
+
 class TaskNewPage: public QWidget
 {
     Q_OBJECT
