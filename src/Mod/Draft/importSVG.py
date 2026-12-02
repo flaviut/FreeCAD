@@ -1391,7 +1391,7 @@ def export(exportList, filename):
     sizey = maxy - miny
     miny += margin
 
-    svg = pyopen(filename, "w")
+    svg = pyopen(filename, "w", encoding="utf-8")
 
     # Write header.
     # We specify the SVG width and height in FreeCAD's physical units (mm),
