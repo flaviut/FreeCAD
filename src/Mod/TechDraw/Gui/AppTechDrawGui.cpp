@@ -36,6 +36,7 @@
 #include "DlgPrefsTechDrawHLRImp.h"
 #include "DlgPrefsTechDrawScaleImp.h"
 #include "MDIViewPage.h"
+#include "TaskNewPage.h"
 #include "TemplateTranslationService.h"
 #include "ViewProviderAnnotation.h"
 #include "ViewProviderBalloon.h"
@@ -162,6 +163,7 @@ PyMOD_INIT_FUNC(TechDrawGui)
     // add resources and reloads the translators
     loadTechDrawResource();
     TechDrawGui::registerTemplateTranslationService();
+    TechDrawGui::registerTemplateLocaleItem();
 
     PyMOD_Return(mod);
 }
