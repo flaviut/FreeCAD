@@ -23,60 +23,98 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
+#include <utility>
+
 #include "TemplateTranslator.h"
 #include <Base/ServiceProvider.h>
 
 namespace TechDraw
 {
-TechDrawExport const char* LanguageEnums[] = {
-    "English",
-    "Afrikaans",
-    "Català",
-    "Dansk",
-    "Deutsch",
-    "Español",
-    "Euskara",
-    "Filipino",
-    "Français",
-    "Galego",
-    "Hrvatski",
-    "Indonesia",
-    "Italiano",
-    "Lietuvių",
-    "Magyar",
-    "Nederlands",
-    "Norsk bokmål",
-    "Polski",
-    "Português",
-    "Română",
-    "Slovenčina",
-    "Slovenščina",
-    "Srpski",
-    "Suomi",
-    "Svenska",
-    "Taqbaylit",
-    "Tiếng Việt",
-    "Türkçe",
-    "Valencian",
-    "Čeština",
-    "Ελληνικά",    // Greek
-    "Беларуская",  // Belarusian
-    "Български",   // Bulgarian
-    "Русский",     // Russian
-    "Српски",      // Serbian
-    "Українська",  // Ukrainian
-    "العربية",     // Arabic
-    "ქართული",     // Georgian
-    "日本語",      // Japanese
-    "简体中文",    // Chinese Simplified
-    "繁體中文",    // Chinese Traditional
-    "한국어",      // Korean
-    nullptr};
+namespace
+{
+constexpr TemplateLocale locales[] = {
+    {DefaultTemplateLocale, "English", nullptr},
+    {"af", "Afrikaans"},
+    {"ca", "Català"},
+    {"da", "Dansk"},
+    {"de", "Deutsch"},
+    {"es-ES", "Español"},
+    {"eu", "Euskara"},
+    {"fil", "Filipino"},
+    {"fr", "Français"},
+    {"gl", "Galego"},
+    {"hr", "Hrvatski"},
+    {"id", "Indonesia"},
+    {"it", "Italiano"},
+    {"lt", "Lietuvių"},
+    {"hu", "Magyar"},
+    {"nl", "Nederlands"},
+    {"no", "Norsk bokmål"},
+    {"pl", "Polski"},
+    {"pt-PT", "Português"},
+    {"ro", "Română"},
+    {"sk", "Slovenčina"},
+    {"sl", "Slovenščina"},
+    {"sr-CS", "Srpski"},
+    {"fi", "Suomi"},
+    {"sv", "Svenska"},
+    {"kab", "Taqbaylit"},
+    {"vi", "Tiếng Việt"},
+    {"tr", "Türkçe"},
+    {"val-ES", "Valencian"},
+    {"cs", "Čeština"},
+    {"el", "Ελληνικά"},
+    {"be", "Беларуская"},
+    {"bg", "Български"},
+    {"ru", "Русский"},
+    {"sr", "Српски"},
+    {"uk", "Українська"},
+    {"ar", "العربية"},
+    {"ka", "ქართული"},
+    {"ja", "日本語"},
+    {"zh-CN", "简体中文"},
+    {"zh-TW", "繁體中文"},
+    {"ko", "한국어"},
+};
 
-QString TemplateTranslator::translate(const QString& key, const QString& languageName) const
+// Frozen indices from the old property and preference, independent of dropdown order.
+constexpr const char* legacyLocaleIds[] = {
+    "en", "af", "ca", "da", "de", "es-ES", "eu", "fil", "fr", "gl", "hr", "id", "it",
+    "lt", "hu", "nl", "no", "pl", "pt-PT", "ro", "sk", "sl", "sr-CS", "fi", "sv", "kab",
+    "vi", "tr", "val-ES", "cs", "el", "be", "bg", "ru", "sr", "uk", "ar", "ka", "ja",
+    "zh-CN", "zh-TW", "ko",
+};
+}  // namespace
+
+std::span<const TemplateLocale> templateLocales()
+{
+    return locales;
+}
+
+const TemplateLocale* findTemplateLocale(std::string_view id)
+{
+    const auto it = std::ranges::find(locales, id, &TemplateLocale::id);
+    return it == std::end(locales) ? nullptr : it;
+}
+
+const char* legacyTemplateLocale(long index)
+{
+    return index >= 0 && std::cmp_less(index, std::size(legacyLocaleIds))
+        ? legacyLocaleIds[index] : DefaultTemplateLocale;
+}
+
+const char* legacyTemplateLocale(std::string_view label)
+{
+    // Custom enums saved these labels verbatim. Preserve them as aliases if renamed.
+    const auto it = std::ranges::find(locales, label, &TemplateLocale::label);
+    return it == std::end(locales) ? DefaultTemplateLocale : it->id;
+}
+
+QString TemplateTranslator::translate(const QString& key, std::string_view localeId) const
 {
     if (auto* service = Base::provideService<TemplateTranslationService>()) {
-        return service->translate(key, languageName);
+        return service->translate(key, localeId);
     }
     return key;
 }
@@ -106,16 +144,6 @@ QStringList TemplateTranslator::getAllKeys() const
         result.append(QString::fromUtf8(key));
     }
     return result;
-}
-
-QStringList TemplateTranslator::getSupportedLanguageNames() const
-{
-    QStringList names;
-    for (const char* const* language = LanguageEnums; *language; ++language) {
-        names.append(QString::fromUtf8(*language));
-    }
-    names.sort();
-    return names;
 }
 
 }  // namespace TechDraw

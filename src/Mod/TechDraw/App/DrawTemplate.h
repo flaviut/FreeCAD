@@ -41,6 +41,15 @@ class TechDrawExport DrawTemplate : public App::DocumentObject
 {
     PROPERTY_HEADER_WITH_OVERRIDE(TechDraw::DrawTemplate);
 
+    // Keep the PropertyString type ID and change only its editor.
+    class LocaleProperty final : public App::PropertyString
+    {
+        const char* getEditorName() const override
+        {
+            return "TechDrawGui::TemplateLocaleItem";
+        }
+    };
+
 public:
     DrawTemplate(); /// Constructor
     ~DrawTemplate() override;
@@ -49,7 +58,7 @@ public:
     App::PropertyLength Width;
     App::PropertyLength Height;
     App::PropertyEnumeration Orientation;
-    App::PropertyEnumeration Language;
+    LocaleProperty Language;
 
     App::PropertyMap EditableTexts;
 
@@ -89,6 +98,9 @@ public:
     };
 
 private:
+    void handleChangedPropertyType(
+        Base::XMLReader& reader, const char* typeName, App::Property* prop) override;
+
     static const char* OrientationEnums[];
 
 };
