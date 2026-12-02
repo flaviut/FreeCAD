@@ -23,6 +23,8 @@
 #ifndef TECHDRAW_TEMPLATETRANSLATOR_H
 #define TECHDRAW_TEMPLATETRANSLATOR_H
 
+#include <span>
+#include <string_view>
 #include <QString>
 #include <QStringList>
 
@@ -31,23 +33,33 @@
 namespace TechDraw
 {
 
-// Keep the order stable: document Language properties store these enum indices.
-TechDrawExport extern const char* LanguageEnums[];
+inline constexpr auto DefaultTemplateLocale = "en";
+
+struct TemplateLocale
+{
+    const char* id;
+    const char* label;
+    const char* catalogSuffix = id;
+};
+
+TechDrawExport std::span<const TemplateLocale> templateLocales();
+TechDrawExport const TemplateLocale* findTemplateLocale(std::string_view id);
+TechDrawExport const char* legacyTemplateLocale(long index);
+TechDrawExport const char* legacyTemplateLocale(std::string_view label);
 
 class TechDrawExport TemplateTranslationService
 {
 public:
     virtual ~TemplateTranslationService() = default;
     // Return the English source text when the requested catalog has no translation.
-    virtual QString translate(const QString& key, const QString& languageName) const = 0;
+    virtual QString translate(const QString& key, std::string_view localeId) const = 0;
 };
 
 class TemplateTranslator
 {
 public:
-    QString translate(const QString& key, const QString& languageName) const;
+    QString translate(const QString& key, std::string_view localeId) const;
     QStringList getAllKeys() const;
-    QStringList getSupportedLanguageNames() const;
 
 };
 

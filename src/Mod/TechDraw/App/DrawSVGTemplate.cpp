@@ -140,10 +140,7 @@ QString DrawSVGTemplate::processTemplate()
     TechDraw::TemplateTranslator translator;
     QStringList placeholderKeys = translator.getAllKeys();
 
-    int langEnumIndex = Language.getValue();
-    const std::vector<std::string> langEnumVec = Language.getEnumVector();
-    const char* langNameCStr = langEnumVec[langEnumIndex].c_str();
-    QString effectiveLanguageName = QString::fromUtf8(langNameCStr ? langNameCStr : LanguageEnums[0]);
+    const std::string_view localeId = Language.getValue();
 
     QDomNodeList allTextElements = templateDocument.elementsByTagName(QStringLiteral("text"));
     for (int i = 0; i < allTextElements.count(); ++i) {
@@ -164,7 +161,7 @@ QString DrawSVGTemplate::processTemplate()
                         QDomText textDomNode = childNode.toText();
                         QString currentText = textDomNode.data().trimmed();
                         if (placeholderKeys.contains(currentText)) {
-                            QString translatedText = translator.translate(currentText, effectiveLanguageName);
+                            QString translatedText = translator.translate(currentText, localeId);
                             if (textDomNode.data().trimmed() == currentText) {
                                 textDomNode.setData(translatedText);
                             }
