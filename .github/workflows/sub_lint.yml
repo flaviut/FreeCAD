@@ -153,10 +153,16 @@ jobs:
         with:
           locked: true
 
-      - name: Install Python stub smoke-check dependencies
+      - name: Install uv for Python checks
         if: always()
         run: |
           python3 -m pip install --user uv
+
+      - name: Check UI fonts
+        if: always()
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run --script tools/lint/ui_fonts.py
 
       - name: Pylint
         if: inputs.checkPylint && inputs.changedPythonFiles != '' && always()
