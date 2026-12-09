@@ -439,11 +439,6 @@ BaseExport std::vector<std::string> splitSubName(const std::string& subname);
 
 }  // namespace Tools
 
-namespace ZipTools
-{
-BaseExport void rewrite(const std::string& source, const std::string& target);
-}
-
 
 /**
  * Helper struct to define inline overloads for the visitor pattern in std::visit.

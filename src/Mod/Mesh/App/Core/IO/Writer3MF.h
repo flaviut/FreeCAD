@@ -26,8 +26,8 @@
 #pragma once
 
 #include <Mod/Mesh/MeshGlobal.h>
+#include <Base/ZipArchive.h>
 #include <iosfwd>
-#include <zipios++/zipoutputstream.h>
 
 namespace Base
 {
@@ -102,7 +102,7 @@ private:
     bool SaveContent(std::ostream& str) const;
 
 private:
-    zipios::ZipOutputStream zip;
+    Base::ZipArchiveWriter zip;
     int objectIndex = 0;
     std::vector<std::string> items;
     std::vector<Resource3MF> resources;

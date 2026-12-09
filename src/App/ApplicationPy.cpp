@@ -99,7 +99,6 @@ PyObject* ApplicationPy::sLoadFile(PyObject* /*self*/, PyObject* args)
         return nullptr;
     }
     catch (const std::exception& e) {
-        // might be subclass from zipios
         PyErr_Format(PyExc_IOError, "Invalid project file %s: %s", path, e.what());
         return nullptr;
     }
@@ -154,7 +153,6 @@ PyObject* ApplicationPy::sOpenDocument(PyObject* /*self*/, PyObject* args, PyObj
         return nullptr;
     }
     catch (const std::exception& e) {
-        // might be subclass from zipios
         PyErr_Format(PyExc_IOError, "Invalid project file %s: %s\n", EncodedName.c_str(), e.what());
         return nullptr;
     }

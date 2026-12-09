@@ -35,8 +35,7 @@
 #include "Core/MeshKernel.h"
 #include <Base/InputSource.h>
 #include <Base/XMLTools.h>
-#include <Base/ZipHeader.h>
-#include <zipios++/zipfile.h>
+#include <Base/ZipArchive.h>
 
 #include "Reader3MF.h"
 
@@ -46,17 +45,17 @@ using namespace XERCES_CPP_NAMESPACE;
 
 Reader3MF::Reader3MF(std::istream& str)
 {
-    file = std::make_unique<zipios::ZipHeader>(str);
+    file = std::make_unique<Base::ZipArchiveReader>(str);
     if (file->isValid()) {
-        zip.reset(file->getInputStream("3D/3dmodel.model"));
+        zip = file->openEntry("3D/3dmodel.model");
     }
 }
 
 Reader3MF::Reader3MF(const std::string& filename)
 {
-    file = std::make_unique<zipios::ZipFile>(filename);
+    file = std::make_unique<Base::ZipArchiveReader>(filename);
     if (file->isValid()) {
-        zip.reset(file->getInputStream("3D/3dmodel.model"));
+        zip = file->openEntry("3D/3dmodel.model");
     }
 }
 
@@ -356,8 +355,10 @@ bool Reader3MF::LoadMeshFromComponents()
 {
     for (const auto& it : components) {
         std::string path = it.path.substr(1);
-        zip.reset(file->getInputStream(path));
-        LoadModel(*zip, it);
+        zip = file->openEntry(path);
+        if (zip) {
+            LoadModel(*zip, it);
+        }
     }
 
     return (!meshes.empty());

@@ -58,14 +58,8 @@
 #include <Base/Reader.h>
 #include <Base/Stream.h>
 #include <Base/Writer.h>
+#include <Base/ZipArchive.h>
 #include <CXX/Objects.hxx>
-
-
-#ifdef _MSC_VER
-# include <zipios++/zipios-config.h>
-#endif
-#include <zipios++/zipoutputstream.h>
-#include <zipios++/zipinputstream.h>
 
 #include "PropertyPostDataObject.h"
 
@@ -347,21 +341,19 @@ void PropertyPostDataObject::Restore(Base::XMLReader& reader)
     }
 }
 
-void add_to_zip(Base::FileInfo path, int zip_path_idx, zipios::ZipOutputStream& ZipWriter)
+void add_to_zip(const Base::FileInfo& path, std::size_t zip_path_idx, Base::ZipArchiveWriter& zipWriter)
 {
-
     if (path.isDir()) {
-        for (auto file : path.getDirectoryContent()) {
-            add_to_zip(file, zip_path_idx, ZipWriter);
+        for (const auto& file : path.getDirectoryContent()) {
+            add_to_zip(file, zip_path_idx, zipWriter);
         }
     }
     else {
-        ZipWriter.putNextEntry(path.filePath().substr(zip_path_idx));
-        Base::ifstream file(path, std::ios::in | std::ios::binary);
-        if (file) {
-            std::streambuf* buf = file.rdbuf();
-            ZipWriter << buf;
+        std::string entryName = path.filePath().substr(zip_path_idx);
+        while (!entryName.empty() && (entryName.front() == '/' || entryName.front() == '\\')) {
+            entryName.erase(entryName.begin());
         }
+        zipWriter.addFileFromPath(entryName, path.filePath());
     }
 }
 
@@ -437,11 +429,9 @@ void PropertyPostDataObject::SaveDocFile(Base::Writer& writer) const
     }
     else if (m_dataObject->IsA("vtkMultiBlockDataSet")) {
         // ZIP file we store all data in
-        zipios::ZipOutputStream ZipWriter(fi.filePath());
-        ZipWriter.putNextEntry("dummy");  // need to add a dummy first, as the read stream preloads
-                                          // the first entry, and we cannot get the file name...
-        add_to_zip(datafolder, datafolder.filePath().length(), ZipWriter);
-        ZipWriter.close();
+        Base::ZipArchiveWriter zipWriter(fi.filePath());
+        add_to_zip(datafolder, datafolder.filePath().length(), zipWriter);
+        zipWriter.finish();
         datafolder.deleteDirectoryRecursive();
     }
 
@@ -502,30 +492,34 @@ void PropertyPostDataObject::RestoreDocFile(Base::Reader& reader)
         else if (extension == "zip") {
 
             // first unzip the file into a datafolder
-            zipios::ZipInputStream ZipReader(fi.filePath());
+            Base::ZipReader zipReader(fi.filePath());
             fo = Base::FileInfo(App::Application::getTempPath() + "vtk_extract_datadir");
             fo.createDirectories();
 
             try {
-                zipios::ConstEntryPointer entry = ZipReader.getNextEntry();
-                while (entry->isValid()) {
+                for (const auto& entry : zipReader.entries()) {
+                    // Older FreeCAD versions wrote a leading empty "dummy" entry to work around
+                    // the legacy reader auto-opening entry 0. Skip it if present so legacy
+                    // and new datasets restore identically.
+                    if (entry.index == 0 && entry.name == "dummy" && entry.size == 0) {
+                        continue;
+                    }
+
                     // The entry names come straight out of the stored file and are attacker
                     // controlled, so they must never be joined to the extraction directory
                     // unchecked.
-                    auto safeName = Base::FileInfo::safeArchiveEntryPath(entry->getName());
+                    auto safeName = Base::FileInfo::safeArchiveEntryPath(entry.name);
                     if (!safeName) {
                         Base::Console().error(
                             "Skipped dataset entry '{}': the name escapes the extraction "
                             "directory\n",
-                            entry->getName()
+                            entry.name
                         );
-                        entry = ZipReader.getNextEntry();
                         continue;
                     }
 
                     Base::FileInfo entry_path(fo.filePath() + "/" + *safeName);
-                    if (entry->isDirectory()) {
-                        // seems not to be called
+                    if (entry.isDirectory) {
                         entry_path.createDirectories();
                     }
                     else {
@@ -534,17 +528,19 @@ void PropertyPostDataObject::RestoreDocFile(Base::Reader& reader)
                             entry_dir.createDirectories();
                         }
 
-                        Base::ofstream file(entry_path, std::ios::out | std::ios::binary);
-                        std::streambuf* buf = file.rdbuf();
-                        ZipReader >> buf;
-                        file.flush();
-                        file.close();
+                        auto entryStream = zipReader.openEntry(entry.index);
+                        if (entryStream) {
+                            Base::ofstream outFile(entry_path, std::ios::out | std::ios::binary);
+                            std::streambuf* buf = outFile.rdbuf();
+                            (*entryStream) >> buf;
+                            outFile.flush();
+                            outFile.close();
+                        }
                     }
-                    entry = ZipReader.getNextEntry();
                 }
             }
             catch (const std::exception&) {
-                // there is no further entry
+                // ignore corrupt entries
             }
 
             // create the reader, and change the file for it to read. Also delete zip file, not

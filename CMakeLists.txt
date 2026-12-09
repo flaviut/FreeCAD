@@ -89,7 +89,7 @@ SetupJSON()
 SetupKDTree()
 SetupSanitizers()
 SetupYamlCpp()
-SetupZipIos()
+SetupLibZip()
 SetupClipper2()
 
 find_package(Qt6 REQUIRED COMPONENTS Core)

@@ -39,9 +39,9 @@
 #include <Base/Stream.h>
 #include <Base/Tools.h>
 #include <Base/XMLTools.h>
+#include <Base/ZipArchive.h>
 #include "Core/Iterator.h"
 #include "Core/IO/Writer3MF.h"
-#include <zipios++/zipoutputstream.h>
 
 #include "Exporter.h"
 
@@ -348,18 +348,16 @@ ExporterAMF::ExporterAMF(std::string fileName, const std::map<std::string, std::
 
     Base::FileInfo fi(fileName);
     if (compress) {
-        auto* zipStreamPtr(new zipios::ZipOutputStream(fi.filePath()));
+        zipWriter = std::make_unique<Base::ZipArchiveWriter>(fi.filePath());
 
         // ISO 52915 specifies that compressed AMF files are zip-compressed and
         // must contain the AMF XML in an entry with the same name as the
         // compressed file.  It's OK to have other files in the zip too.
-        zipStreamPtr->putNextEntry(zipios::ZipCDirEntry(fi.fileName()));
-
-        // Default compression seems to work fine.
-        outputStreamPtr = zipStreamPtr;
+        outputStreamPtr = &zipWriter->beginEntry(fi.fileName());
     }
     else {
-        outputStreamPtr = new Base::ofstream(fi, std::ios::out | std::ios::binary);
+        ownedStream = std::make_unique<Base::ofstream>(fi, std::ios::out | std::ios::binary);
+        outputStreamPtr = ownedStream.get();
     }
 
     if (outputStreamPtr) {
@@ -390,7 +388,12 @@ void ExporterAMF::write()
         }
         *outputStreamPtr << "\t</constellation>\n"
                          << "</amf>\n";
-        delete outputStreamPtr;
+        outputStreamPtr = nullptr;
+        if (zipWriter) {
+            zipWriter->finish();
+            zipWriter.reset();
+        }
+        ownedStream.reset();
     }
 }
 

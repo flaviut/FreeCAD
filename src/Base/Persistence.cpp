@@ -29,13 +29,12 @@
 #include <locale>
 #include <ranges>
 
-#include <zipios++/zipinputstream.h>
-
 #include <unicode/utf8.h>
 
 #include "Exception.h"
 #include "Reader.h"
 #include "Writer.h"
+#include "ZipArchive.h"
 
 /// Here the FreeCAD includes sorted by Base,App,Gui......
 #include "Persistence.h"
@@ -198,35 +197,38 @@ std::string Persistence::validateXMLString(const std::string& str)
 
 void Persistence::dumpToStream(std::ostream& stream, int compression)
 {
-    // we need to close the zipstream to get a good result, the only way to do this is to delete the
-    // ZipWriter. Hence the scope...
-    {
-        // create the writer
-        Base::ZipWriter writer(stream);
-        writer.setLevel(compression);
-        writer.putNextEntry("Persistence.xml");
-        writer.setMode("BinaryBrep");
+    Base::ZipWriter writer(stream);
+    writer.setLevel(compression);
+    writer.putNextEntry("Persistence.xml");
+    writer.setMode("BinaryBrep");
 
-        // save the content (we need to encapsulate it with xml tags to be able to read single
-        // element xmls like happen for properties)
-        writer.Stream() << "<Content>" << std::endl;
-        Save(writer);
-        writer.Stream() << "</Content>";
-        writer.writeFiles();
-    }
+    // save the content (we need to encapsulate it with xml tags to be able to read single
+    // element xmls like happen for properties)
+    writer.Stream() << "<Content>" << std::endl;
+    Save(writer);
+    writer.Stream() << "</Content>";
+    writer.writeFiles();
+    writer.finish();
 }
 
 void Persistence::restoreFromStream(std::istream& stream)
 {
-    zipios::ZipInputStream zipstream(stream);
-    Base::XMLReader reader("", zipstream);
+    Base::ZipReader zipReader(stream);
+    auto docStream = zipReader.openEntry("Persistence.xml");
+    if (!docStream && zipReader.entryCount() > 0) {
+        docStream = zipReader.openEntry(0);
+    }
+    if (!docStream) {
+        throw Base::ValueError("Unable to construct reader");
+    }
 
+    Base::XMLReader reader("", *docStream);
     if (!reader.isValid()) {
         throw Base::ValueError("Unable to construct reader");
     }
 
     reader.readElement("Content");
     Restore(reader);
-    reader.readFiles(zipstream);
+    reader.readFiles(zipReader);
     restoreFinished();
 }

@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+macro(SetupLibZip)
+# -------------------------------- libzip --------------------------------
+    find_package(libzip CONFIG QUIET)
+    if(libzip_FOUND)
+        message(STATUS "Found libzip: ${libzip_VERSION} (CMake config)")
+        set(LIBZIP_VERSION "${libzip_VERSION}")
+    else()
+        find_package(PkgConfig QUIET)
+        if(PkgConfig_FOUND)
+            pkg_check_modules(LIBZIP IMPORTED_TARGET libzip)
+        endif()
+        if(LIBZIP_FOUND)
+            message(STATUS "Found libzip: ${LIBZIP_VERSION} (pkg-config)")
+            if(NOT TARGET libzip::zip)
+                add_library(libzip::zip ALIAS PkgConfig::LIBZIP)
+            endif()
+        else()
+            find_path(LIBZIP_INCLUDE_DIR NAMES zip.h)
+            find_library(LIBZIP_LIBRARY NAMES zip)
+            if(LIBZIP_INCLUDE_DIR AND LIBZIP_LIBRARY)
+                message(STATUS "Found libzip: ${LIBZIP_LIBRARY}")
+                if(NOT TARGET libzip::zip)
+                    add_library(libzip::zip UNKNOWN IMPORTED)
+                    set_target_properties(libzip::zip PROPERTIES
+                        IMPORTED_LOCATION "${LIBZIP_LIBRARY}"
+                        INTERFACE_INCLUDE_DIRECTORIES "${LIBZIP_INCLUDE_DIR}"
+                    )
+                endif()
+            else()
+                message(FATAL_ERROR "libzip was not found. Please install libzip development files.")
+            endif()
+        endif()
+    endif()
+endmacro(SetupLibZip)

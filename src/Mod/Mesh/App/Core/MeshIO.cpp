@@ -54,14 +54,13 @@
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
+#include <Base/GZipStream.h>
 #include <Base/Placement.h>
 #include <Base/Reader.h>
 #include <Base/Sequencer.h>
 #include <Base/Stream.h>
 #include <Base/Tools.h>
 #include <Base/Writer.h>
-#include <zipios++/gzipoutputstream.h>
-#include <zipios++/zipoutputstream.h>
 
 #include "Builder.h"
 #include "Definitions.h"
@@ -115,37 +114,6 @@ struct TRIA
 struct QUAD
 {
     int iV[4];
-};
-
-// This is a workaround for the issue described at:
-// https://github.com/Zipios/Zipios/issues/43#issue-1618151314
-//
-// The workaround creates a tmp. ZIP file and uses the Python API
-// to open the file zipios++ isn't able to handle and to copy over
-// the files.
-class ZipFixer
-{
-public:
-    ZipFixer(const char* filename)
-        : tmp {Base::FileInfo::getTempFileName()}
-    {
-        Base::ZipTools::rewrite(filename, tmp.filePath().c_str());
-        str.open(tmp, std::ios::in | std::ios::binary);
-    }
-
-    ~ZipFixer()
-    {
-        tmp.deleteFile();
-    }
-
-    Base::ifstream& getStream()
-    {
-        return str;
-    }
-
-private:
-    Base::FileInfo tmp;
-    Base::ifstream str;
 };
 
 }  // namespace MeshCore
@@ -267,13 +235,7 @@ bool MeshInput::LoadAny(const char* FileName)
         ok = LoadSMF(str);
     }
     else if (fi.hasExtension("3mf")) {
-        try {
-            ok = Load3MF(str);
-        }
-        catch (const zipios::FCollException&) {
-            ZipFixer zip(FileName);
-            ok = Load3MF(zip.getStream());
-        }
+        ok = Load3MF(str);
     }
     else if (fi.hasExtension("off")) {
         ok = LoadOFF(str);
@@ -1502,7 +1464,7 @@ bool MeshOutput::SaveAny(const char* FileName, MeshIO::Format format) const
     }
     else if (fileformat == MeshIO::X3DZ) {
         // Compressed X3D is nothing else than a GZIP'ped X3D ascii file
-        zipios::GZIPOutputStream gzip(str);
+        Base::GZipOutputStream gzip(str);
         // write file
         if (!SaveX3D(gzip)) {
             throw Base::FileException("Export of compressed X3D mesh failed", FileName);
@@ -1539,7 +1501,7 @@ bool MeshOutput::SaveAny(const char* FileName, MeshIO::Format format) const
         // Hint: The compression level seems to be higher than with ogzstream
         // which leads to problems to load the wrz file in debug mode, the
         // application simply crashes.
-        zipios::GZIPOutputStream gzip(str);
+        Base::GZipOutputStream gzip(str);
         // write file
         if (!SaveVRML(gzip)) {
             throw Base::FileException("Export of compressed VRML mesh failed", FileName);

@@ -23,7 +23,10 @@
 /* No need for SMESH (version info is always included in the source) */
 /* No need for zlib (version info is always included in the source) */
 
-// No CMake version info for libarea, Zipios, or KDL
+// No CMake version info for libarea or KDL
+
+// libzip
+constexpr const char * fcLibzipVersion = "${LIBZIP_VERSION}";
 
 // Coin3D
 constexpr const char * fcCoin3dVersion = "${COIN3D_VERSION}";

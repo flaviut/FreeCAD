@@ -31,8 +31,7 @@
 #include <iostream>
 #include <wincodec.h>
 #include <wincodecsdk.h>
-#include <zipios++/zipfile.h>
-#include <zipios++/zipinputstream.h>
+#include <zip.h>
 #pragma comment(lib, "WindowsCodecs.lib")
 
 // The functions
@@ -257,33 +256,41 @@ STDMETHODIMP CThumbnailProvider::GetThumbnail(UINT cx, HBITMAP* phbmp, WTS_ALPHA
             return NOERROR;
         }
 
-        std::ifstream file(m_szFile, std::ios::in | std::ios::binary);
-        zipios::ZipInputStream zipstream(file);
-        zipios::ConstEntryPointer entry;
-        entry = zipstream.getNextEntry();
-        while (entry->isValid() && entry->getName() != "thumbnails/Thumbnail.png") {
-            entry = zipstream.getNextEntry();
+        zip_error_t err {};
+        zip_error_init(&err);
+        zip_source_t* src = zip_source_win32w_create(m_szFile, 0, ZIP_LENGTH_TO_END, &err);
+        zip_t* archive = src ? zip_open_from_source(src, ZIP_RDONLY, &err) : nullptr;
+        if (!archive && src) {
+            zip_source_free(src);
         }
-        if (entry && entry->isValid()) {
-            // ok, we have found the file. Now, read it in byte for byte
-            std::istream* str = &zipstream;
-            std::vector<unsigned char> content;
-            unsigned char c;
-            while (str->get((char&)c)) {
-                content.push_back(c);
-            }
+        zip_error_fini(&err);
 
-            // pass the memory buffer to an IStream to create the bitmap handle
-            IStream* stream = CreateStreamOnResource(&(content[0]), content.size());
-            if (stream) {
-                IWICBitmapSource* bmpSrc = LoadBitmapFromStream(stream);
-                stream->Release();
-                if (bmpSrc) {
-                    *phbmp = CreateHBITMAP(bmpSrc);
-                    *pdwAlpha = WTSAT_UNKNOWN;
-                    bmpSrc->Release();
+        if (archive) {
+            zip_file_t* entry = zip_fopen(archive, "thumbnails/Thumbnail.png", 0);
+            if (entry) {
+                std::vector<unsigned char> content;
+                unsigned char buf[8192];
+                zip_int64_t n = 0;
+                while ((n = zip_fread(entry, buf, sizeof(buf))) > 0) {
+                    content.insert(content.end(), buf, buf + n);
+                }
+                zip_fclose(entry);
+
+                if (n == 0 && !content.empty()) {
+                    // pass the memory buffer to an IStream to create the bitmap handle
+                    IStream* stream = CreateStreamOnResource(content.data(), content.size());
+                    if (stream) {
+                        IWICBitmapSource* bmpSrc = LoadBitmapFromStream(stream);
+                        stream->Release();
+                        if (bmpSrc) {
+                            *phbmp = CreateHBITMAP(bmpSrc);
+                            *pdwAlpha = WTSAT_UNKNOWN;
+                            bmpSrc->Release();
+                        }
+                    }
                 }
             }
+            zip_discard(archive);
         }
     }
     catch (...) {

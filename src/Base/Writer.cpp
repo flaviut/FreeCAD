@@ -42,7 +42,6 @@
 #include "Tools.h"
 
 #include <boost/iostreams/filtering_stream.hpp>
-#include <zipios++/zipinputstream.h>
 
 using namespace Base;
 
@@ -342,28 +341,52 @@ void Writer::putNextEntry(const char* file, const char* obj)
 // ----------------------------------------------------------------------------
 
 ZipWriter::ZipWriter(const char* FileName)
-    : ZipStream(FileName)
+    : ZipArchive(FileName ? std::string(FileName) : std::string {})
 {
-    ZipStream.imbue(std::locale::classic());
-    ZipStream.precision(std::numeric_limits<double>::digits10 + 1);
-    ZipStream.setf(std::ios::fixed, std::ios::floatfield);
+    ZipArchive.stream().imbue(std::locale::classic());
+    ZipArchive.stream().precision(std::numeric_limits<double>::digits10 + 1);
+    ZipArchive.stream().setf(std::ios::fixed, std::ios::floatfield);
 }
 
 ZipWriter::ZipWriter(std::ostream& os)
-    : ZipStream(os)
+    : ZipArchive(os)
 {
-    ZipStream.imbue(std::locale::classic());
-    ZipStream.precision(std::numeric_limits<double>::digits10 + 1);
-    ZipStream.setf(std::ios::fixed, std::ios::floatfield);
+    ZipArchive.stream().imbue(std::locale::classic());
+    ZipArchive.stream().precision(std::numeric_limits<double>::digits10 + 1);
+    ZipArchive.stream().setf(std::ios::fixed, std::ios::floatfield);
 }
 
 void ZipWriter::putNextEntry(const char* file, const char* obj)
 {
     Writer::putNextEntry(file, obj);
 
-    ZipStream.putNextEntry(file);
+    ZipArchive.beginEntry(file ? file : "");
 
     Writer::checkErrNo();
+}
+
+void ZipWriter::addFileFromPath(const char* entryName, const std::string& filePath)
+{
+    Writer::putNextEntry(entryName);
+    ZipArchive.addFileFromPath(entryName ? entryName : "", filePath);
+    Writer::checkErrNo();
+}
+
+void ZipWriter::copyEntryFrom(
+    const ZipArchiveReader& sourceReader,
+    const std::string& sourceEntryName,
+    const std::string& destEntryName
+)
+{
+    const std::string& name = destEntryName.empty() ? sourceEntryName : destEntryName;
+    Writer::putNextEntry(name.c_str());
+    ZipArchive.copyEntryFrom(sourceReader, sourceEntryName, destEntryName);
+    Writer::checkErrNo();
+}
+
+void ZipWriter::finish()
+{
+    ZipArchive.finish();
 }
 
 void ZipWriter::writeFiles()
@@ -381,10 +404,7 @@ void ZipWriter::writeFiles()
     }
 }
 
-ZipWriter::~ZipWriter()
-{
-    ZipStream.close();
-}
+ZipWriter::~ZipWriter() = default;
 
 // ----------------------------------------------------------------------------
 

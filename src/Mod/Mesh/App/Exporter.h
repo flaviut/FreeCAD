@@ -262,6 +262,8 @@ private:
     void write();
 
 private:
+    std::unique_ptr<Base::ZipArchiveWriter> zipWriter;
+    std::unique_ptr<std::ostream> ownedStream;
     std::ostream* outputStreamPtr {nullptr};
     int nextObjectIndex {0};
 

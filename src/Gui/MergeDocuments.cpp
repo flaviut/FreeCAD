@@ -24,12 +24,11 @@
 #include <stack>
 
 
-#include <zipios++/zipinputstream.h>
-
 #include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <Base/Reader.h>
 #include <Base/Writer.h>
+#include <Base/ZipArchive.h>
 #include <Gui/Application.h>
 #include <Gui/Document.h>
 #include <Gui/ViewProvider.h>
@@ -106,14 +105,27 @@ unsigned int MergeDocuments::getMemSize() const
 std::vector<App::DocumentObject*> MergeDocuments::importObjects(std::istream& input)
 {
     this->nameMap.clear();
-    this->stream = new zipios::ZipInputStream(input);
-    XMLMergeReader reader(this->nameMap, "<memory>", *stream);
-    std::vector<App::DocumentObject*> objs = appdoc->importObjects(reader);
+    Base::ZipReader zipReader(input);
+    auto docStream = zipReader.openEntry("Document.xml");
+    if (!docStream && zipReader.entryCount() > 0) {
+        docStream = zipReader.openEntry(0);
+    }
+    if (!docStream) {
+        return {};
+    }
 
-    delete this->stream;
-    this->stream = nullptr;
+    this->stream = &zipReader;
+    struct StreamReset
+    {
+        Base::ZipArchiveReader*& ptr;
+        ~StreamReset()
+        {
+            ptr = nullptr;
+        }
+    } reset {this->stream};
 
-    return objs;
+    XMLMergeReader reader(this->nameMap, "<memory>", *docStream);
+    return appdoc->importObjects(reader);
 }
 
 void MergeDocuments::importObject(const std::vector<App::DocumentObject*>& o, Base::XMLReader& r)

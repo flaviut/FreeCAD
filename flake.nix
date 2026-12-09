@@ -216,6 +216,7 @@
             inherit (freecadInputs) nativeBuildInputs;
             buildInputs = freecadInputs.buildInputs ++ [
               pkgs.gtest
+              pkgs.libzip
               pkgs.netgen
             ];
             cmakeFlags = old.cmakeFlags ++ [

@@ -23,7 +23,6 @@ check_include_file_cxx(iomanip HAVE_IOMANIP)
 include(TestForANSIStreamHeaders)
 IF(NOT CMAKE_NO_ANSI_STREAM_HEADERS)
 	SET(HAVE_STD_IOSTREAM 1)
-	SET(USE_STD_IOSTREAM 1)
 ENDIF(NOT CMAKE_NO_ANSI_STREAM_HEADERS)
 
 include(TestForSTDNamespace)

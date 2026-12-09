@@ -140,9 +140,6 @@
 /* Define to 1 if you have the ANSI C header files. */
 #cmakedefine STDC_HEADERS
 
-/* Define to 1 to build zipios++ sources with iostream. */
-#cmakedefine USE_STD_IOSTREAM
-
 /* Version number of package */
 #define VERSION "${PACKAGE_VERSION}"
 

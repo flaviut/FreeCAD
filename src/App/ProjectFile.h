@@ -22,7 +22,6 @@
 #pragma once
 
 #include <Base/Type.h>
-#include <zipios++/zipfile.h>
 #include <sstream>
 #include <list>
 #include <map>

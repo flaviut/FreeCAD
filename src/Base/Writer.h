@@ -25,17 +25,17 @@
 #pragma once
 
 
+#include <fstream>
 #include <set>
 #include <string>
 #include <sstream>
 #include <vector>
 #include <memory>
 
-#include <zipios++/zipoutputstream.h>
-
 #include <Base/UniqueNameManager.h>
 
 #include "FileInfo.h"
+#include "ZipArchive.h"
 
 
 namespace Base
@@ -226,23 +226,36 @@ public:
 
     std::ostream& Stream() override
     {
-        return ZipStream;
+        return ZipArchive.stream();
     }
 
     const std::ostream& Stream() const override
     {
-        return ZipStream;
+        return ZipArchive.stream();
     }
 
     void setComment(const char* str)
     {
-        ZipStream.setComment(str);
+        ZipArchive.setComment(str ? str : "");
     }
     void setLevel(int level)
     {
-        ZipStream.setLevel(level);
+        ZipArchive.setCompressionLevel(level);
     }
     void putNextEntry(const char* filename, const char* objName = nullptr) override;
+
+    /// Adds an entry backed directly by an existing file on disk (zero RAM, zero copy).
+    void addFileFromPath(const char* entryName, const std::string& filePath);
+
+    /// Raw-copies an entry from an existing ZipArchiveReader without recompression.
+    void copyEntryFrom(
+        const ZipArchiveReader& sourceReader,
+        const std::string& sourceEntryName,
+        const std::string& destEntryName = {}
+    );
+
+    /// Explicitly finalizes and flushes the ZIP archive, surfacing any I/O errors.
+    void finish();
 
     ZipWriter(const ZipWriter&) = delete;
     ZipWriter(ZipWriter&&) = delete;
@@ -250,7 +263,7 @@ public:
     ZipWriter& operator=(ZipWriter&&) = delete;
 
 private:
-    zipios::ZipOutputStream ZipStream;
+    ZipArchiveWriter ZipArchive;
 };
 
 /** The StringWriter class
