@@ -29,6 +29,7 @@
 #endif
 
 #include <QApplication>
+#include <QDir>
 #include <QImageReader>
 #include <QLabel>
 #include <QOpenGLContext>
@@ -67,6 +68,14 @@ StartupProcess::StartupProcess() = default;
 
 void StartupProcess::setupApplication()
 {
+#if defined(FC_OS_WIN32) && QT_VERSION < QT_VERSION_CHECK(6, 12, 2)
+    // Conda Qt can misdecode argv[0] before loading qwindows.dll. QT_VERSION
+    // cannot distinguish the fixed conda-forge/qt-main-feedstock builds:
+    // 6.11.3 build 5 (f15dcaa7c07b) and 6.12.1 build 3 (08c8c76ac2d3).
+    const QDir home(QString::fromStdString(App::Application::getHomePath()));
+    QCoreApplication::addLibraryPath(home.filePath(QStringLiteral("lib/qt6/plugins")));
+#endif
+
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QCoreApplication::setAttribute(Qt::AA_UseDesktopOpenGL);
 
