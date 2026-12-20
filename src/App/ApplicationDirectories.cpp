@@ -774,38 +774,88 @@ fs::path ApplicationDirectories::findHomePath(const char* sCall)
 #include <cstdlib>
 #include <sys/param.h>
 
-fs::path ApplicationDirectories::findExecutablePath()
+namespace
+{
+
+// Resolved path of the running executable, or empty on failure.
+fs::path executablePath()
 {
     uint32_t sz = 0;
-
-    // function only returns "sz" if the first arg is too small to hold value
     _NSGetExecutablePath(nullptr, &sz);
 
-    std::vector<char> buf(sz + 1);
+    std::string buf(sz + 1, '\0');
     if (_NSGetExecutablePath(buf.data(), &sz) != 0) {
-        throw Base::FileSystemError("Cannot determine the absolute path of the executable");
+        return {};
     }
 
     std::array<char, PATH_MAX> resolved {};
-    if (realpath(buf.data(), resolved.data()) == nullptr) {
-        throw Base::FileSystemError("Cannot determine the absolute path of the executable");
+    if (!realpath(buf.c_str(), resolved.data())) {
+        return {};
     }
     return Base::FileInfo::stringToPath(resolved.data());
 }
 
+fs::path bundleResources(const fs::path& exe)
+{
+    // FreeCAD.app/Contents/MacOS/FreeCAD -> FreeCAD.app/Contents/Resources
+    const fs::path exeDir = exe.parent_path();
+    const fs::path contents = exeDir.parent_path();
+    if (exeDir.filename() != "MacOS" || contents.filename() != "Contents") {
+        return {};
+    }
+
+    const fs::path resources = contents / "Resources";
+    // Conda bundles keep their prefix here; native bundles use Contents instead.
+    if (!fs::is_directory(resources / "bin") || !fs::is_directory(resources / "lib")) {
+        return {};
+    }
+    return resources;
+}
+
+}  // namespace
+
+fs::path ApplicationDirectories::findExecutablePath()
+{
+    auto exe = executablePath();
+    if (exe.empty()) {
+        throw Base::FileSystemError("Cannot determine the absolute path of the executable");
+    }
+    return exe;
+}
+
+fs::path ApplicationDirectories::findBundleResources()
+{
+    return bundleResources(executablePath());
+}
+
 fs::path ApplicationDirectories::findHomePath(const char* sCall)
 {
+    // macOS runtime layouts (arrows indicate symlinks):
+    //
+    //     Homebrew: /opt/homebrew/Cellar/<formula>/<version>/ [AppHomePath]
+    //       |-- MacOS/{FreeCAD,FreeCADCmd}  <- /opt/homebrew/bin/{freecad,freecadcmd}
+    //       `-- lib/, share/, Mod/, Ext/
+    //
+    //     Conda bundle: FreeCAD.app/Contents/
+    //       |-- MacOS/FreeCAD
+    //       `-- Resources/ [AppHomePath]
+    //           |-- bin/freecad -> ../../MacOS/FreeCAD
+    //           |-- bin/freecadcmd
+    //           `-- lib/, share/, Mod/, Ext/
+    //
+    //     Dev build: FreeCAD/build/relWithDebInfo/ [AppHomePath]
+    //       |-- bin/{FreeCAD,FreeCADCmd}
+    //       `-- lib/, share/, Mod/, Ext/
+
     // If Python is initialized at this point, then we're being run from
     // MainPy.cpp, which hopefully rewrote argv[0] to point at the
     // FreeCAD shared library.
     if (!Py_IsInitialized()) {
-        const std::string exe = Base::FileInfo::pathToString(findExecutablePath());
-        std::string homePath;
-        std::string::size_type pos = exe.find_last_of(fs::path::preferred_separator);
-        homePath.assign(exe, 0, pos);
-        pos = homePath.find_last_of(fs::path::preferred_separator);
-        homePath.assign(homePath, 0, pos + 1);
-        return Base::FileInfo::stringToPath(homePath);
+        const fs::path exe = findExecutablePath();
+        if (const fs::path resources = bundleResources(exe); !resources.empty()) {
+            return resources / "";
+        }
+        return exe.parent_path().parent_path() / "";
     }
 
     return Base::FileInfo::stringToPath(sCall);
@@ -866,6 +916,13 @@ fs::path ApplicationDirectories::findHomePath(const char* sCall)
 
 #else
 # error "std::string ApplicationDirectories::findHomePath(const char*) not implemented"
+#endif
+
+#if !defined(FC_OS_MACOSX)
+fs::path ApplicationDirectories::findBundleResources()
+{
+    return {};
+}
 #endif
 
 std::tuple<int, int> ApplicationDirectories::extractVersionFromConfigMap(const std::map<std::string,std::string> &config)
