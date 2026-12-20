@@ -44,6 +44,7 @@ rm -rf ${conda_env}/share/man
 rm -rf ${conda_env}/share/perl5
 rm -rf ${conda_env}/share/swig
 rm -rf ${conda_env}/share/vim
+rm -f "${conda_env}/ssl/"{cert,cacert}.pem
 
 # Also delete symlinks whose target no longer exists
 find ${conda_env} -type l ! -exec test -e {} \; -delete

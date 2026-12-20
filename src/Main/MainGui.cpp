@@ -163,7 +163,7 @@ static App::ProcessArguments captureProcessArguments(int argc, char** argv)
 }
 
 #if defined(FC_OS_MACOSX)
-// The bundled libraries look for these files at build machine paths.
+// Bundled OpenSSL defaults to a CA file at the build prefix.
 static void setBundleEnvironment()
 {
     const auto resources = App::ApplicationDirectories::findBundleResources();
@@ -171,17 +171,10 @@ static void setBundleEnvironment()
         return;
     }
 
-    const std::string prefix = Base::FileInfo::pathToString(resources);
-    const std::string certificates = prefix + "/ssl/cacert.pem";
-
     // Let the bundled Python discover its own prefix when Addon Manager runs pip.
     unsetenv("PYTHONHOME");
 
-    setenv("PREFIX", prefix.c_str(), 1);
-    setenv("FONTCONFIG_FILE", "/etc/fonts/fonts.conf", 1);
-    setenv("FONTCONFIG_PATH", "/etc/fonts", 1);
-    setenv("SSL_CERT_FILE", certificates.c_str(), 1);
-    setenv("GIT_SSL_CAINFO", certificates.c_str(), 1);
+    setenv("SSL_CERT_FILE", "/etc/ssl/cert.pem", 0);
 }
 #endif
 
