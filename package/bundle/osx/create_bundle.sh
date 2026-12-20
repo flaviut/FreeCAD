@@ -59,6 +59,9 @@ cp ${conda_env}/bin_tmp/pyside6-rcc ${conda_env}/bin/
 cp ${conda_env}/bin_tmp/gmsh ${conda_env}/bin/
 cp ${conda_env}/bin_tmp/dot ${conda_env}/bin/
 cp ${conda_env}/bin_tmp/unflatten ${conda_env}/bin/
+if [ -f "${conda_env}/bin_tmp/branding.xml" ]; then
+    mv "${conda_env}/bin_tmp/branding.xml" "${conda_env}/bin/"
+fi
 rm -rf ${conda_env}/bin_tmp
 
 ${conda_env}/bin/dot -c
@@ -74,16 +77,16 @@ cp resources/* ${conda_env}
 # and https://github.com/FreeCAD/FreeCAD-Bundle/issues/375
 python fix_macos_lib_paths.py ${conda_env} -r --build-prefix ../../../.pixi/envs/default
 
-# build and install the launcher
-cmake -B build launcher
-cmake --build build
+# make FreeCAD the bundle executable so macOS associates the process with the bundle
 mkdir -p FreeCAD.app/Contents/MacOS
-cp build/FreeCAD FreeCAD.app/Contents/MacOS/FreeCAD
+mv ${conda_env}/bin/freecad FreeCAD.app/Contents/MacOS/FreeCAD
+ln -s ../../MacOS/FreeCAD ${conda_env}/bin/freecad
+install_name_tool -add_rpath @executable_path/../Resources/lib FreeCAD.app/Contents/MacOS/FreeCAD
+codesign --force --sign - FreeCAD.app/Contents/MacOS/FreeCAD
 
 # Add deployment target suffix to artifact name (e.g., "-macOS11" or "-macOS15")
 deploy_target="${MACOS_DEPLOYMENT_TARGET:-11.0}"
 version_name="FreeCAD_${BUILD_TAG}-macOS${deploy_target%%.*}-$(uname -m)"
-application_menu_name="FreeCAD_${BUILD_TAG}"
 
 echo -e "\################"
 echo -e "version_name:  ${version_name}"
@@ -105,7 +108,13 @@ print(v)
 
 cp Info.plist.template ${conda_env}/../Info.plist
 sed -i "s/FREECAD_BUNDLE_VERSION/${bundle_version}/" ${conda_env}/../Info.plist
-sed -i "s/APPLICATION_MENU_NAME/${application_menu_name}/" ${conda_env}/../Info.plist
+
+# Match the name Qt uses for branded builds.
+app_name=$("${conda_env}/bin/freecadcmd" --get-config Application)
+if [ -z "$app_name" ]; then
+    app_name=$("${conda_env}/bin/freecadcmd" --get-config ExeName)
+fi
+plutil -insert CFBundleName -string "$app_name" "${conda_env}/../Info.plist"
 
 pixi list -e default > FreeCAD.app/Contents/packages.txt
 sed -i '1s/.*/\nLIST OF PACKAGES:/' FreeCAD.app/Contents/packages.txt
