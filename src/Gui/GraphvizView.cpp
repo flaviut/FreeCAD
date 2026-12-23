@@ -34,14 +34,12 @@
 #include <QProcess>
 #include <QSvgRenderer>
 #include <QScrollBar>
-#include <QThread>
+#include <QStandardPaths>
 
 #include <FCConfig.h>
 
 #include <App/Application.h>
-#include <App/ApplicationDirectories.h>
 #include <App/Document.h>
-#include <Base/FileInfo.h>
 
 #include "GraphvizView.h"
 #include "GraphicsViewZoom.h"
@@ -55,13 +53,6 @@ enum class GraphvizView::ProcessType : uint8_t
     None,
     View,
     Export,
-};
-enum class GraphvizView::PathType : uint8_t
-{
-    Stored,     // Read from properties
-    AppPath,    // The directory containing bundled helpers
-    Default,    // Read via PATH environmnet variable
-    Selection,  // Select path with file dialog
 };
 
 namespace
@@ -207,47 +198,6 @@ GraphvizView::~GraphvizView()
     delete view;
 }
 
-QString GraphvizView::getDirPath()
-{
-    if (pathType == PathType::Stored) {
-        auto hGrp = App::GetApplication().GetParameterGroupByPath((userPref + "Paths").c_str());
-        if (auto path = QString::fromUtf8(hGrp->GetASCII("Graphviz").c_str()); !path.isEmpty()) {
-            return path;
-        }
-        pathType = PathType::AppPath;
-    }
-    if (pathType == PathType::AppPath) {
-        const auto resources = App::ApplicationDirectories::findBundleResources();
-        if (!resources.empty()) {
-            return QString::fromStdString(Base::FileInfo::pathToString(resources / "bin"));
-        }
-        return QCoreApplication::applicationDirPath();
-    }
-    if (pathType == PathType::Default) {
-        return "";  // Empty, non-null, string
-    }
-    auto msg = QStringLiteral(
-                   "<html><head/><body>%1 "
-                   "<a href=\"https://wiki.freecad.org/Std_DependencyGraph\">%2</a>"
-                   "<p>%3</p></body></html>"
-    )
-                   .arg(
-                       tr("Graphviz couldn't be found on your system."),
-                       tr("Read more about it here."),
-                       tr("Do you want to specify its installation path if it's already installed?")
-                   );
-    using MB = QMessageBox;
-    if (MB::warning(Gui::getMainWindow(), tr("Graphviz not found"), msg, MB::Yes, MB::No) == MB::Yes) {
-        return QFileDialog::getExistingDirectory(Gui::getMainWindow(), tr("Graphviz installation path"));
-    }
-    return QString();  // Null string
-}
-
-QString joinPath(const QString& path, const QString& file)
-{
-    return path.isEmpty() ? file : QDir(path).filePath(file);
-}
-
 void GraphvizView::convert(ProcessType type, const QString& exportType, const QString& exportPath)
 {
     using enum ProcessType;
@@ -292,22 +242,10 @@ void GraphvizView::convertDotStart()
             dotArgs << QLatin1String("-Gsplines=ortho") << QLatin1String("-Goutputorder=edgesfirst");
         }
     }
-    if (path.isNull()) {
-        path = getDirPath();
-        if (path.isNull()) {
-            disconnectSignals();
-            return;
-        }
-    }
-    dotProc->setEnvironment(QProcess::systemEnvironment());
-    dotProc->start(joinPath(path, QStringLiteral("dot")), dotArgs);
+    dotProc->start(QStandardPaths::findExecutable(QStringLiteral("dot")), dotArgs);
 }
 void GraphvizView::convertDotStarted()
 {
-    if (pathType == PathType::Selection) {
-        auto hGrp = App::GetApplication().GetParameterGroupByPath((userPref + "Paths").c_str());
-        hGrp->SetASCII("Graphviz", path.toUtf8().constBegin());
-    }
     auto depGrp = App::GetApplication().GetParameterGroupByPath((userPref + "DependencyGraph").c_str());
     if (depGrp->GetBool("Unflatten", true)) {
         convertUnflattenStart();
@@ -318,18 +256,20 @@ void GraphvizView::convertDotStarted()
 }
 void GraphvizView::convertDotError()
 {
-    if (dotProc->error() == QProcess::FailedToStart) {
-        path = QString();
-        pathType = (PathType)std::min((int)pathType + 1, (int)PathType::Selection);
-        convertDotStart();
-        return;
-    }
     disconnectSignals();
+    if (dotProc->error() == QProcess::FailedToStart) {
+        QMessageBox::warning(
+            getMainWindow(),
+            tr("Graphviz not found"),
+            tr("FreeCAD needs Graphviz to display the dependency graph. "
+               "Your FreeCAD installation may be incomplete.")
+        );
+    }
 }
 void GraphvizView::convertUnflattenStart()
 {
-    unflattenProc->setEnvironment(QProcess::systemEnvironment());
-    unflattenProc->start(joinPath(path, QStringLiteral("unflatten")), {QLatin1String("-c2 -l2")});
+    const auto unflatten = QStandardPaths::findExecutable(QStringLiteral("unflatten"));
+    unflattenProc->start(unflatten, {QLatin1String("-c2 -l2")});
 }
 void GraphvizView::convertUnflattenStarted()
 {
