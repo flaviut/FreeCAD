@@ -61,8 +61,6 @@ public:
     //@}
 
 private:
-    enum class PathType : uint8_t;
-    QString getDirPath();
     enum class ProcessType : uint8_t;
     void convert(ProcessType type, const QString& exportType = "", const QString& exportPath = "");
     void convertDotStart();
@@ -86,8 +84,6 @@ private:
     QProcess* dotProc;
     QProcess* unflattenProc;
     QByteArray graphCode;
-    QString path;
-    PathType pathType = (PathType)0;
     ProcessType running = (ProcessType)0;
     uint8_t pendingMask = 0;
     QString pendingExportType, pendingExportPath;
