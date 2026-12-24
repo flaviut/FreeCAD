@@ -1,0 +1,8 @@
+pytest>=7
+pytest-xdist>=2.5
+numpy
+opencv-python-headless
+pyobjc-framework-ApplicationServices
+pyobjc-framework-Cocoa
+pyobjc-framework-Quartz
+pyobjc-framework-Vision

@@ -161,6 +161,16 @@ if(WIN32)
         ENVIRONMENT_MODIFICATION "${_test_env_mod}")
 endif()
 
+# These tests drive the logged-in desktop and require an installed application.
+# Keep them out of ordinary CTest runs and use the active test environment.
+if(APPLE AND BUILD_GUI)
+    add_custom_target(test_macos_integration
+        COMMAND python3 -m pytest "${CMAKE_CURRENT_SOURCE_DIR}/integration/macos"
+        USES_TERMINAL
+        VERBATIM
+    )
+endif()
+
 foreach (exe ${TestExecutables})
     keep_python_linked(${exe})
     if(WIN32)
