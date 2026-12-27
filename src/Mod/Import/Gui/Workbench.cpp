@@ -35,7 +35,7 @@ Workbench::~Workbench() = default;
 
 Gui::ToolBarItem* Workbench::setupToolBars() const
 {
-    Gui::ToolBarItem* root = StdWorkbench::setupToolBars();
+    auto* root = StdWorkbench::setupToolBars();
     return root;
 }
 
