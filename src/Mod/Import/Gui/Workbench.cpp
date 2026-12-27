@@ -41,6 +41,6 @@ Gui::ToolBarItem* Workbench::setupToolBars() const
 
 Gui::ToolBarItem* Workbench::setupCommandBars() const
 {
-    Gui::ToolBarItem* root = new Gui::ToolBarItem;
+    auto* root = new Gui::ToolBarItem;
     return root;
 }
